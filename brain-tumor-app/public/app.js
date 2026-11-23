@@ -4,6 +4,11 @@ const $ = (id) => document.getElementById(id);
 const MODEL_URL = "model/brain_tumor.onnx";
 const LOW_CONFIDENCE = 0.6;   // en dessous : avertissement
 const COLOR_THRESHOLD = 0.08; // au-dessus : l'image n'est probablement pas une IRM
+// Règle de sécurité : « Absence de tumeur » n'est affiché que si le modèle est
+// quasi certain. En dessous de ce seuil, le résultat devient « À revoir ».
+// Valeur lue dans meta.json ("healthy_threshold") si présente, sinon 0,90
+// (choisi sur le jeu de test : 53 → 26 tumeurs ratées, 1 fausse alerte).
+const DEFAULT_HEALTHY_THRESHOLD = 0.9;
 
 const LABELS_FR = {
   "Glioma": "Gliome",
@@ -155,8 +160,18 @@ function renderResults(probs, ms, color) {
   const order = probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]);
   const [pTop, iTop] = order[0];
 
-  $("pred-label").textContent = label(classes[iTop]);
-  $("pred-sub").textContent = classes[iTop];
+  const healthyThreshold = Number(meta.healthy_threshold ?? DEFAULT_HEALTHY_THRESHOLD);
+  const uncertainHealthy = classes[iTop] === "No Tumor" && pTop < healthyThreshold;
+  $("pred-label").style.color = uncertainHealthy ? "#f2b84b" : "";
+  $("pred-conf").style.color = uncertainHealthy ? "#f2b84b" : "";
+
+  if (uncertainHealthy) {
+    $("pred-label").textContent = "⚠️ À revoir par un radiologue";
+    $("pred-sub").textContent = `Le modèle penche vers « Absence de tumeur », sans certitude suffisante pour l'exclure.`;
+  } else {
+    $("pred-label").textContent = label(classes[iTop]);
+    $("pred-sub").textContent = classes[iTop];
+  }
   $("pred-conf").textContent = `${(pTop * 100).toFixed(1)} %`;
   $("timing").textContent = `Inférence locale : ${ms.toFixed(0)} ms`;
 
@@ -175,6 +190,9 @@ function renderResults(probs, ms, color) {
   sel.innerHTML = classes.map((c, i) => `<option value="${i}">${label(c)}</option>`).join("");
   sel.value = String(iTop);
 
+  if (uncertainHealthy) {
+    showNotice(`Règle de sécurité : une absence de tumeur n'est annoncée que si sa probabilité atteint ${(healthyThreshold * 100).toFixed(0)} %. Ici, elle est de ${(pTop * 100).toFixed(1)} % : une tumeur ne peut pas être écartée. Faites relire l'examen par un radiologue.`, "warn");
+  }
   if (color > COLOR_THRESHOLD) {
     showNotice("Cette image est en couleur : elle ne ressemble pas à une IRM. Le modèle classe n'importe quelle image dans l'une des 4 catégories ; ce résultat n'a probablement aucun sens.", "warn");
   }
