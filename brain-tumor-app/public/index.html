@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IA Neurologie — Classification des tumeurs cérébrales sur IRM</title>
+  <meta name="description" content="Outil pédagogique de classification d'IRM cérébrales (gliome, méningiome, tumeur hypophysaire, absence de tumeur) avec carte d'attention Grad-CAM. Analyse 100 % locale." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="logo">🧠</span>
+      <div>
+        <h1>Assistant IA — Tumeurs cérébrales</h1>
+        <p>Classification d'IRM · Projet IA Neurologie</p>
+      </div>
+    </div>
+    <span class="badge" title="Aucune image n'est envoyée sur un serveur">🔒 Analyse 100 % locale</span>
+  </header>
+
+  <main>
+    <section class="card">
+      <div id="model-progress" class="progress"><div id="model-bar"></div></div>
+      <p id="model-status" class="status">Chargement du modèle…</p>
+
+      <label id="drop" class="drop">
+        <input id="file" type="file" accept="image/png,image/jpeg" hidden />
+        <strong>Déposez une IRM ici</strong>
+        <span>ou cliquez pour choisir un fichier PNG / JPG (coller avec Ctrl+V fonctionne aussi)</span>
+      </label>
+
+      <div id="preview-wrap" hidden>
+        <div class="canvas-box"><canvas id="preview"></canvas></div>
+        <p id="file-name" class="muted small"></p>
+      </div>
+
+      <button id="analyze" class="primary" disabled>Analyser l'image</button>
+      <div id="notices"></div>
+    </section>
+
+    <section id="results" class="card" hidden>
+      <div class="pred">
+        <div>
+          <p class="muted small">Classe la plus probable</p>
+          <h2 id="pred-label"></h2>
+          <p id="pred-sub" class="muted small"></p>
+        </div>
+        <div class="conf">
+          <p class="muted small">Probabilité</p>
+          <p id="pred-conf"></p>
+        </div>
+      </div>
+
+      <h3>Probabilités détaillées</h3>
+      <div id="probs"></div>
+
+      <h3>Carte d'attention (Grad-CAM)</h3>
+      <p class="muted small">Zones de l'image qui ont le plus influencé le modèle pour la classe choisie. Ce n'est pas une segmentation de la tumeur.</p>
+      <div class="cam-controls">
+        <label><input id="cam-toggle" type="checkbox" checked /> Afficher</label>
+        <label>Classe <select id="cam-class"></select></label>
+        <label>Opacité <input id="cam-opacity" type="range" min="0.1" max="0.9" step="0.05" value="0.5" /></label>
+      </div>
+      <p id="timing" class="muted small"></p>
+    </section>
+
+    <aside class="disclaimer">
+      <strong>⚠️ Avertissement :</strong> outil à visée pédagogique et de recherche uniquement.
+      Il ne s'agit pas d'un dispositif médical et il ne remplace en aucun cas l'avis d'un radiologue
+      ou d'un neurologue. Le modèle a été entraîné sur des coupes IRM 2D d'un jeu de données public
+      et peut se tromper, en particulier sur des images issues d'autres machines ou protocoles.
+    </aside>
+  </main>
+
+  <footer>Développé par Georges MENYE BIBI · ResNet-50 · ONNX Runtime Web</footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

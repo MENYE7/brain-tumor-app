@@ -1,0 +1,94 @@
+// Fonctions de calcul pures (sans DOM) — testables sous Node.
+
+/**
+ * Redimensionnement bilinéaire identique à OpenCV INTER_LINEAR
+ * (utilisé par albumentations.Resize pendant l'entraînement),
+ * puis normalisation ImageNet. Renvoie un Float32Array au format CHW.
+ * @param {Uint8ClampedArray} rgba pixels RGBA source
+ */
+export function preprocess(rgba, sw, sh, size, mean, std) {
+  const out = new Float32Array(3 * size * size);
+  const plane = size * size;
+  const sx = sw / size, sy = sh / size;
+  const xs0 = new Int32Array(size), xs1 = new Int32Array(size), wx = new Float32Array(size);
+  for (let dx = 0; dx < size; dx++) {
+    let f = (dx + 0.5) * sx - 0.5;
+    let x = Math.floor(f); f -= x;
+    if (x < 0) { x = 0; f = 0; }
+    if (x >= sw - 1) { x = sw - 1; f = 0; }
+    xs0[dx] = x; xs1[dx] = Math.min(x + 1, sw - 1); wx[dx] = f;
+  }
+  for (let dy = 0; dy < size; dy++) {
+    let f = (dy + 0.5) * sy - 0.5;
+    let y = Math.floor(f); f -= y;
+    if (y < 0) { y = 0; f = 0; }
+    if (y >= sh - 1) { y = sh - 1; f = 0; }
+    const y1 = Math.min(y + 1, sh - 1);
+    const r0 = y * sw, r1 = y1 * sw;
+    for (let dx = 0; dx < size; dx++) {
+      const a = (r0 + xs0[dx]) * 4, b = (r0 + xs1[dx]) * 4;
+      const c = (r1 + xs0[dx]) * 4, d = (r1 + xs1[dx]) * 4;
+      const fx = wx[dx];
+      const o = dy * size + dx;
+      for (let ch = 0; ch < 3; ch++) {
+        const top = rgba[a + ch] * (1 - fx) + rgba[b + ch] * fx;
+        const bot = rgba[c + ch] * (1 - fx) + rgba[d + ch] * fx;
+        const v = Math.round(top * (1 - f) + bot * f); // sortie uint8 comme OpenCV
+        out[ch * plane + o] = (v / 255 - mean[ch]) / std[ch];
+      }
+    }
+  }
+  return out;
+}
+
+export function softmax(logits) {
+  const m = Math.max(...logits);
+  const e = Array.from(logits, (v) => Math.exp(v - m));
+  const s = e.reduce((p, q) => p + q, 0);
+  return e.map((v) => v / s);
+}
+
+/** Entropie normalisée (0 = certitude, 1 = hésitation maximale). */
+export function normalizedEntropy(p) {
+  const h = -p.reduce((s, v) => s + (v > 0 ? v * Math.log(v) : 0), 0);
+  return h / Math.log(p.length);
+}
+
+/**
+ * Mesure la « couleur » d'une image (0 = niveaux de gris).
+ * Une IRM est en niveaux de gris : une image très colorée n'est
+ * probablement pas une IRM et le résultat n'aurait aucun sens.
+ */
+export function colorfulness(rgba) {
+  let s = 0, n = 0;
+  const step = Math.max(4, Math.floor(rgba.length / 4 / 50000) * 4);
+  for (let i = 0; i < rgba.length; i += step) {
+    const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+    s += Math.max(r, g, b) - Math.min(r, g, b);
+    n++;
+  }
+  return s / n / 255;
+}
+
+/** Normalise une carte CAM (Float32Array h*w) dans [0, 1]. */
+export function normalizeCam(cam) {
+  let mx = 0;
+  for (const v of cam) if (v > mx) mx = v;
+  return Float32Array.from(cam, (v) => (mx > 0 ? v / mx : 0));
+}
+
+/** Palette type « turbo » simplifiée : t in [0,1] -> [r,g,b]. */
+export function colormap(t) {
+  const stops = [
+    [0.0, [48, 18, 59]], [0.25, [40, 140, 250]], [0.5, [30, 220, 140]],
+    [0.75, [250, 190, 40]], [1.0, [220, 30, 20]],
+  ];
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) {
+      const [t0, c0] = stops[i - 1], [t1, c1] = stops[i];
+      const u = (t - t0) / (t1 - t0);
+      return c0.map((v, k) => Math.round(v + (c1[k] - v) * u));
+    }
+  }
+  return stops[stops.length - 1][1];
+}

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+.vercel/
+# Le checkpoint PyTorch (95 Mo) est trop lourd pour un dépôt Git classique.
+# Utilisez Git LFS ou gardez-le en local ; le site n'a besoin que du .onnx.
+*.pth
+data/
+runs/

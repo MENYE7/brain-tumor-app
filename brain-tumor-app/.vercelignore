@@ -1,0 +1,5 @@
+# Vercel ne sert que le dossier public/ : inutile d'envoyer le reste
+model/
+streamlit-hf/
+training/
+*.pth
