@@ -111,13 +111,16 @@ function drawPreview() {
     const k = Number($("cam-class").value);
     const [h, w] = last.camShape;
     const cam = normalizeCam(last.cam.subarray(k * h * w, (k + 1) * h * w));
+    // Intensité proportionnelle à la probabilité de la classe : une classe à 2 %
+    // donne une carte presque invisible (évite les « fausses » taches rouges).
+    const weight = last.probs[k] / Math.max(...last.probs);
     const small = document.createElement("canvas");
     small.width = w; small.height = h;
     const sctx = small.getContext("2d");
     const id = sctx.createImageData(w, h);
     for (let i = 0; i < cam.length; i++) {
       const [r, g, b] = colormap(cam[i]);
-      id.data.set([r, g, b, Math.round(255 * Math.pow(cam[i], 1.2))], i * 4);
+      id.data.set([r, g, b, Math.round(255 * weight * Math.pow(cam[i], 1.2))], i * 4);
     }
     sctx.putImageData(id, 0, 0);
     ctx.globalAlpha = Number($("cam-opacity").value);

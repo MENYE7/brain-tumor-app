@@ -17,5 +17,6 @@
     0.224,
     0.225
   ],
-  "resize": "bilinear (identique à albumentations/OpenCV INTER_LINEAR)"
+  "resize": "bilinear (identique à albumentations/OpenCV INTER_LINEAR)",
+  "healthy_threshold": 0.5
 }
