@@ -58,7 +58,9 @@
       <div id="probs"></div>
 
       <h3>Carte d'attention (Grad-CAM)</h3>
-      <p class="muted small">Zones de l'image qui ont le plus influencé le modèle pour la classe choisie. Ce n'est pas une segmentation de la tumeur.</p>
+      <p class="muted small">Zones qui ont le plus influencé le <strong>diagnostic</strong> pour la classe choisie. Le modèle s'appuie souvent sur des
+        signes indirects (compression des ventricules, déviation de la ligne médiane) : cette carte ne localise pas la tumeur.
+        Pour la localisation, fiez-vous au contour vert ci-dessous. Masquée par défaut quand un contour est tracé.</p>
       <div class="cam-controls">
         <label><input id="cam-toggle" type="checkbox" checked /> Afficher</label>
         <label>Classe <select id="cam-class"></select></label>

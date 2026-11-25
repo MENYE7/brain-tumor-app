@@ -243,6 +243,7 @@ async function runSegmentation(pix, suspect) {
   box.hidden = false;
   $("seg-metrics").hidden = true;
   $("seg-controls").hidden = true;
+  $("cam-toggle").checked = true; // Grad-CAM visible tant qu'aucun contour n'est tracé
   if (!suspect) {
     $("seg-status").textContent = "Aucune délimitation : le modèle n'a pas détecté de tumeur.";
     return;
@@ -271,6 +272,9 @@ async function runSegmentation(pix, suspect) {
     return;
   }
   $("seg-status").textContent = "";
+  // Contour disponible : on masque Grad-CAM par défaut pour éviter de confondre
+  // « ce qui a influencé le diagnostic » et « où se trouve la tumeur ».
+  $("cam-toggle").checked = false;
   $("seg-controls").hidden = false;
   $("seg-metrics").hidden = false;
   updateSegMetrics();
