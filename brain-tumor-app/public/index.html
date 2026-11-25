@@ -65,6 +65,26 @@
         <label>Opacité <input id="cam-opacity" type="range" min="0.1" max="0.9" step="0.05" value="0.5" /></label>
       </div>
       <p id="timing" class="muted small"></p>
+
+      <div id="seg-section" hidden>
+        <h3>Délimitation de la tumeur <span class="tag">module 2</span></h3>
+        <p id="seg-status" class="muted small"></p>
+        <div id="seg-controls" class="cam-controls" hidden>
+          <label><input id="seg-toggle" type="checkbox" checked /> Afficher le contour</label>
+          <label title="Largeur réelle couverte par l'image, indiquée dans les informations de l'examen (FOV)">
+            Champ de vue <input id="fov" type="number" min="50" max="500" step="1" value="250" /> mm
+          </label>
+        </div>
+        <div id="seg-metrics" class="metrics" hidden>
+          <div class="metric"><span class="metric-val" id="m-area">–</span><span class="metric-lbl">Surface sur cette coupe</span></div>
+          <div class="metric"><span class="metric-val" id="m-diam">–</span><span class="metric-lbl">Plus grand diamètre</span></div>
+          <div class="metric"><span class="metric-val" id="m-part">–</span><span class="metric-lbl">Part de la section de la tête</span></div>
+        </div>
+        <p class="muted small">Contour vert tracé par un second modèle (U-Net) entraîné sur 3 064 coupes IRM T1 avec contraste
+          annotées par des experts (jeu de Jun Cheng, Figshare, CC BY 4.0). Les mesures en cm supposent le champ de vue
+          indiqué : remplacez-le par celui de l'examen pour une mesure exacte. Estimation sur une seule coupe 2D,
+          moins fiable sur les séquences T2/FLAIR.</p>
+      </div>
     </section>
 
     <aside class="disclaimer">
@@ -75,7 +95,7 @@
     </aside>
   </main>
 
-  <footer>Développé par Georges MENYE BIBI · EfficientNetV2-S · ONNX Runtime Web</footer>
+  <footer>Développé par Georges MENYE BIBI · <span id="arch-name">EfficientNetV2-S</span> + U-Net · ONNX Runtime Web</footer>
   <script type="module" src="app.js"></script>
 </body>
 </html>

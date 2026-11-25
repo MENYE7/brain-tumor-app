@@ -1,0 +1,21 @@
+{
+  "task": "segmentation",
+  "encoder": "mobilenet_v2",
+  "input_size": 256,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "threshold": 0.35,
+  "reference_pixel_mm": 0.49,
+  "reference_size_px": 512,
+  "default_fov_mm": 251,
+  "dataset": "Jun Cheng, brain tumor dataset, Figshare (CC BY 4.0) — IRM T1 avec contraste",
+  "version": "202611250753"
+}

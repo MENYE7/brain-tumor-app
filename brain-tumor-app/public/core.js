@@ -92,3 +92,51 @@ export function colormap(t) {
   }
   return stops[stops.length - 1][1];
 }
+
+/**
+ * Masque binaire (Uint8Array w*h) -> nombre de pixels et points du contour
+ * (pixels du masque ayant au moins un voisin hors masque).
+ */
+export function maskContour(mask, w, h) {
+  let count = 0;
+  const pts = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      count++;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1 ||
+          !mask[i - 1] || !mask[i + 1] || !mask[i - w] || !mask[i + w]) pts.push(x, y);
+    }
+  }
+  return { count, contour: Int32Array.from(pts) };
+}
+
+/**
+ * Plus grand diamètre (distance maximale entre deux points du contour),
+ * en unités physiques : sx, sy = taille d'un pixel en x et en y.
+ */
+export function maxDiameter(contour, sx, sy) {
+  const n = contour.length / 2;
+  const step = Math.max(1, Math.floor(n / 1500)); // limite le calcul pour les grands contours
+  let best = 0;
+  for (let i = 0; i < n; i += step) {
+    const xi = contour[2 * i] * sx, yi = contour[2 * i + 1] * sy;
+    for (let j = i + step; j < n; j += step) {
+      const dx = contour[2 * j] * sx - xi, dy = contour[2 * j + 1] * sy - yi;
+      const d = dx * dx + dy * dy;
+      if (d > best) best = d;
+    }
+  }
+  return Math.sqrt(best);
+}
+
+/** Part de l'image occupée par la tête (pixels plus clairs que 10 % du maximum). */
+export function headFraction(rgba) {
+  let mx = 0;
+  for (let i = 0; i < rgba.length; i += 4) mx = Math.max(mx, rgba[i]);
+  const t = mx * 0.1;
+  let n = 0, tot = 0;
+  for (let i = 0; i < rgba.length; i += 4) { tot++; if (rgba[i] > t) n++; }
+  return n / Math.max(tot, 1);
+}

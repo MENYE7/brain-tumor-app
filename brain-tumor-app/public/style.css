@@ -73,3 +73,15 @@ footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 0 
   .prob-row { grid-template-columns: 7.5rem 1fr 3.8rem; font-size: 0.82rem; }
   .pred h2, #pred-conf { font-size: 1.3rem; }
 }
+
+/* Module 2 : délimitation */
+.tag { font-size: 0.7rem; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.5rem; margin-left: 0.4rem; vertical-align: middle; }
+input[type="number"] { width: 4.5rem; background: #0f151d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0.25rem 0.4rem; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin: 0.9rem 0 0.4rem; }
+.metric { background: #0f151d; border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.8rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.metric-val { font-size: 1.3rem; font-weight: 700; color: #00ff78; font-variant-numeric: tabular-nums; }
+.metric-lbl { font-size: 0.78rem; color: var(--muted); }
+@media (max-width: 560px) { .metrics { grid-template-columns: 1fr; } }
+
+/* L’attribut hidden doit toujours masquer, même avec display: grid/flex */
+[hidden] { display: none !important; }
