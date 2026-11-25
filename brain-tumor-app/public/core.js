@@ -140,3 +140,34 @@ export function headFraction(rgba) {
   for (let i = 0; i < rgba.length; i += 4) { tot++; if (rgba[i] > t) n++; }
   return n / Math.max(tot, 1);
 }
+
+/**
+ * Supprime les fragments isolés du masque (bruit) : on garde les zones connexes
+ * d'au moins max(absMinFrac × image, relMin × plus grande zone). Modifie et renvoie le masque.
+ */
+export function filterComponents(mask, w, h, relMin = 0.1, absMinFrac = 0.0002) {
+  const label = new Int32Array(w * h);
+  const sizes = [0];
+  const stack = new Int32Array(w * h);
+  let cur = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i] || label[i]) continue;
+    cur++;
+    let top = 0, n = 0;
+    stack[top++] = i; label[i] = cur;
+    while (top) {
+      const j = stack[--top]; n++;
+      const x = j % w, y = (j - x) / w;
+      if (x > 0 && mask[j - 1] && !label[j - 1]) { label[j - 1] = cur; stack[top++] = j - 1; }
+      if (x < w - 1 && mask[j + 1] && !label[j + 1]) { label[j + 1] = cur; stack[top++] = j + 1; }
+      if (y > 0 && mask[j - w] && !label[j - w]) { label[j - w] = cur; stack[top++] = j - w; }
+      if (y < h - 1 && mask[j + w] && !label[j + w]) { label[j + w] = cur; stack[top++] = j + w; }
+    }
+    sizes.push(n);
+  }
+  if (cur === 0) return mask;
+  const largest = Math.max(...sizes);
+  const minSize = Math.max(absMinFrac * w * h, relMin * largest);
+  for (let i = 0; i < w * h; i++) if (mask[i] && sizes[label[i]] < minSize) mask[i] = 0;
+  return mask;
+}

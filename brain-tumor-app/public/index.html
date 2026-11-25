@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>IA Neurologie — Classification des tumeurs cérébrales sur IRM</title>
-  <meta name="description" content="Outil pédagogique de classification d'IRM cérébrales (gliome, méningiome, tumeur hypophysaire, absence de tumeur) avec carte d'attention Grad-CAM. Analyse 100 % locale." />
+  <title>IA Neurologie — Tumeurs cérébrales (IRM) et AVC (scanner)</title>
+  <meta name="description" content="Outil pédagogique d'aide à l'analyse d'imagerie cérébrale : tumeurs sur IRM et AVC (hémorragie, ischémie) sur scanner, avec contour des lésions. Analyse 100 % locale." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>" />
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
@@ -14,21 +14,26 @@
     <div class="brand">
       <span class="logo">🧠</span>
       <div>
-        <h1>Assistant IA — Tumeurs cérébrales</h1>
-        <p>Classification d'IRM · Projet IA Neurologie</p>
+        <h1>Assistant IA — Neurologie</h1>
+        <p id="subtitle">Tumeurs cérébrales sur IRM · Projet IA Neurologie</p>
       </div>
     </div>
     <span class="badge" title="Aucune image n'est envoyée sur un serveur">🔒 Analyse 100 % locale</span>
   </header>
 
   <main>
+    <nav class="modes" role="tablist" aria-label="Type d'examen">
+      <button class="mode active" data-mode="irm" role="tab" aria-selected="true">🧠 IRM · Tumeurs</button>
+      <button class="mode" data-mode="ct" role="tab" aria-selected="false">⚡ Scanner · AVC</button>
+    </nav>
+
     <section class="card">
       <div id="model-progress" class="progress"><div id="model-bar"></div></div>
       <p id="model-status" class="status">Chargement du modèle…</p>
 
       <label id="drop" class="drop">
         <input id="file" type="file" accept="image/png,image/jpeg" hidden />
-        <strong>Déposez une IRM ici</strong>
+        <strong id="drop-title">Déposez une IRM ici</strong>
         <span>ou cliquez pour choisir un fichier PNG / JPG (coller avec Ctrl+V fonctionne aussi)</span>
       </label>
 
@@ -42,6 +47,7 @@
     </section>
 
     <section id="results" class="card" hidden>
+      <div id="urgency" class="urgency" hidden></div>
       <div class="pred">
         <div>
           <p class="muted small">Classe la plus probable</p>
@@ -59,7 +65,7 @@
 
       <h3>Carte d'attention (Grad-CAM)</h3>
       <p class="muted small">Zones qui ont le plus influencé le <strong>diagnostic</strong> pour la classe choisie. Le modèle s'appuie souvent sur des
-        signes indirects (compression des ventricules, déviation de la ligne médiane) : cette carte ne localise pas la tumeur.
+        signes indirects (compression des ventricules, déviation de la ligne médiane) : cette carte ne localise pas la lésion.
         Pour la localisation, fiez-vous au contour vert ci-dessous. Masquée par défaut quand un contour est tracé.</p>
       <div class="cam-controls">
         <label><input id="cam-toggle" type="checkbox" checked /> Afficher</label>
@@ -69,7 +75,7 @@
       <p id="timing" class="muted small"></p>
 
       <div id="seg-section" hidden>
-        <h3>Délimitation de la tumeur <span class="tag">module 2</span></h3>
+        <h3><span id="seg-title">Délimitation de la tumeur</span> <span class="tag" id="seg-tag">module 2</span></h3>
         <p id="seg-status" class="muted small"></p>
         <div id="seg-controls" class="cam-controls" hidden>
           <label><input id="seg-toggle" type="checkbox" checked /> Afficher le contour</label>
@@ -78,22 +84,62 @@
           </label>
         </div>
         <div id="seg-metrics" class="metrics" hidden>
-          <div class="metric"><span class="metric-val" id="m-area">–</span><span class="metric-lbl">Surface sur cette coupe</span></div>
-          <div class="metric"><span class="metric-val" id="m-diam">–</span><span class="metric-lbl">Plus grand diamètre</span></div>
+          <div class="metric"><span class="metric-val" id="m-area">–</span><span class="metric-lbl">Surface totale sur cette coupe</span></div>
+          <div class="metric"><span class="metric-val" id="m-diam">–</span><span class="metric-lbl">Plus grand diamètre (lésion principale)</span></div>
           <div class="metric"><span class="metric-val" id="m-part">–</span><span class="metric-lbl">Part de la section de la tête</span></div>
         </div>
-        <p class="muted small">Contour vert tracé par un second modèle (U-Net) entraîné sur 3 064 coupes IRM T1 avec contraste
-          annotées par des experts (jeu de Jun Cheng, Figshare, CC BY 4.0). Les mesures en cm supposent le champ de vue
-          indiqué : remplacez-le par celui de l'examen pour une mesure exacte. Estimation sur une seule coupe 2D,
-          moins fiable sur les séquences T2/FLAIR.</p>
+        <p id="seg-desc" class="muted small"></p>
+      </div>
+    </section>
+
+    <section id="protocol" class="card" hidden>
+      <div class="proto-head">
+        <h3 id="proto-title">Conduite à tenir</h3>
+        <span id="proto-status" class="proto-status"></span>
+      </div>
+      <p id="proto-warning" class="muted small"></p>
+      <h4>Pour tous les patients</h4>
+      <ul id="proto-common" class="checklist"></ul>
+      <h4 id="proto-specific-title"></h4>
+      <ul id="proto-specific" class="checklist"></ul>
+      <p class="muted small">Sources : <span id="proto-sources"></span></p>
+
+      <div class="case-sheet">
+        <h3>Fiche de suivi du cas</h3>
+        <p class="muted small">Aucune donnée n'est enregistrée ni envoyée : imprimez ou enregistrez la fiche en PDF pour l'archiver dans le dossier du patient.</p>
+        <div class="case-grid">
+          <label>N° de dossier (facultatif)<input id="case-id" type="text" autocomplete="off" /></label>
+          <label>Début des symptômes / vu normal pour la dernière fois<input id="case-onset" type="datetime-local" /></label>
+          <label>Arrivée aux urgences<input id="case-arrival" type="datetime-local" /></label>
+          <label>Analyse du scanner<input id="case-scan" type="datetime-local" /></label>
+          <label>Orientation / décision
+            <select id="case-decision">
+              <option value="">— à renseigner —</option>
+              <option>Thrombolyse intraveineuse</option>
+              <option>Thrombectomie / transfert vers un centre de thrombectomie</option>
+              <option>Avis ou transfert neurochirurgical</option>
+              <option>Unité neurovasculaire / hospitalisation</option>
+              <option>Autre diagnostic (AVC écarté)</option>
+              <option>Autre</option>
+            </select>
+          </label>
+          <label class="wide">Observations<textarea id="case-notes" rows="3"></textarea></label>
+        </div>
+        <div id="case-delay" class="case-delay" hidden></div>
+        <div class="case-actions">
+          <button id="case-print" class="secondary" type="button">🖨️ Imprimer / PDF</button>
+          <button id="case-close" class="secondary" type="button">✅ Clôturer le cas</button>
+        </div>
+        <p id="case-closed" class="muted small" hidden></p>
       </div>
     </section>
 
     <aside class="disclaimer">
       <strong>⚠️ Avertissement :</strong> outil à visée pédagogique et de recherche uniquement.
-      Il ne s'agit pas d'un dispositif médical et il ne remplace en aucun cas l'avis d'un radiologue
-      ou d'un neurologue. Le modèle a été entraîné sur des coupes IRM 2D d'un jeu de données public
-      et peut se tromper, en particulier sur des images issues d'autres machines ou protocoles.
+      Il ne s'agit pas d'un dispositif médical et il ne remplace en aucun cas l'avis d'un radiologue,
+      d'un neurologue ou d'un urgentiste. Les modèles analysent une seule coupe 2D, ont été entraînés sur
+      des jeux de données publics et peuvent se tromper, en particulier sur des images issues d'autres
+      machines ou protocoles. En cas de suspicion d'AVC, appliquez la filière d'urgence de votre établissement sans attendre.
     </aside>
   </main>
 

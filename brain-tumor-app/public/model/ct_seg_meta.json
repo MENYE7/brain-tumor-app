@@ -1,0 +1,21 @@
+{
+  "task": "segmentation",
+  "encoder": "mobilenet_v2",
+  "input_size": 256,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "threshold": 0.3,
+  "reference_pixel_mm": 0.4765625,
+  "reference_size_px": 512,
+  "default_fov_mm": 244,
+  "dataset": "Ministère turc de la Santé, TEKNOFEST 2021 — scanner sans injection",
+  "version": "202611251429"
+}

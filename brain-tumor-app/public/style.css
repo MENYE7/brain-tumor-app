@@ -85,3 +85,54 @@ input[type="number"] { width: 4.5rem; background: #0f151d; color: var(--text); b
 
 /* L’attribut hidden doit toujours masquer, même avec display: grid/flex */
 [hidden] { display: none !important; }
+
+/* Choix du module : IRM (tumeurs) / scanner (AVC) */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; background: #0f151d; border: 1px solid var(--line); border-radius: 12px; padding: 0.35rem; }
+.mode { background: transparent; color: var(--muted); border: 0; border-radius: 9px; padding: 0.7rem 0.5rem; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+.mode:hover { color: var(--text); }
+.mode.active { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Bandeau d'orientation (module AVC) */
+.urgency { border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-weight: 600; line-height: 1.45; font-size: 0.95rem; }
+.urgency.danger { background: rgba(255, 77, 77, 0.14); border: 1px solid rgba(255, 77, 77, 0.6); color: #ffb3b3; }
+.urgency.warn { background: rgba(242, 184, 75, 0.12); border: 1px solid rgba(242, 184, 75, 0.55); color: #f6d48d; }
+.urgency.info { background: rgba(76, 194, 255, 0.10); border: 1px solid rgba(76, 194, 255, 0.45); color: #bfe6ff; }
+.notice.info { background: rgba(76, 194, 255, 0.08); border: 1px solid rgba(76, 194, 255, 0.35); color: #bfe6ff; }
+
+/* Conduite à tenir + fiche de suivi (module AVC) */
+.proto-head { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+.proto-head h3 { margin: 0; }
+.proto-status { font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 0.25rem 0.7rem; }
+.proto-status.draft { background: rgba(242, 184, 75, 0.15); color: #f6d48d; border: 1px solid rgba(242, 184, 75, 0.5); }
+.proto-status.valid { background: rgba(0, 255, 120, 0.1); color: #8dffb9; border: 1px solid rgba(0, 255, 120, 0.4); }
+h4 { font-size: 0.88rem; margin: 1rem 0 0.4rem; color: var(--text); }
+.checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.checklist li label { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.88rem; line-height: 1.45; cursor: pointer; }
+.checklist input { margin-top: 0.25rem; accent-color: var(--accent); }
+.checklist .src { color: var(--muted); font-size: 0.75rem; white-space: nowrap; }
+.checklist li.done label { color: var(--muted); text-decoration: line-through; }
+.case-sheet { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.case-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem 1rem; margin-top: 0.6rem; }
+.case-grid label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.case-grid .wide { grid-column: 1 / -1; }
+.case-grid input, .case-grid select, .case-grid textarea { background: #0f151d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0.45rem 0.55rem; font: inherit; font-size: 0.88rem; color-scheme: dark; }
+.case-delay { margin-top: 0.9rem; padding: 0.7rem 0.9rem; border-radius: 10px; font-size: 0.88rem; line-height: 1.45; }
+.case-delay.ok { background: rgba(0, 255, 120, 0.08); border: 1px solid rgba(0, 255, 120, 0.35); color: #b6ffd3; }
+.case-delay.warn { background: rgba(242, 184, 75, 0.1); border: 1px solid rgba(242, 184, 75, 0.45); color: #f6d48d; }
+.case-delay.late { background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.45); color: #ffb3b3; }
+.case-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.9rem; }
+button.secondary { background: #0f151d; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.9rem; font-weight: 600; cursor: pointer; }
+button.secondary:hover:not(:disabled) { border-color: var(--accent); }
+button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 560px) { .case-grid { grid-template-columns: 1fr; } }
+
+/* Impression : fiche claire, sans les éléments d'interface */
+@media print {
+  body { background: #fff; color: #000; }
+  .modes, #drop, #analyze, .cam-controls, #seg-controls, .case-actions, #model-progress, #model-status, footer, .badge { display: none !important; }
+  .card { border: 1px solid #999; background: #fff; break-inside: avoid; }
+  .muted, .metric-lbl, .checklist .src { color: #333 !important; }
+  .urgency, .notice, .case-delay, .metric { color: #000 !important; background: #fff !important; border: 1px solid #666 !important; }
+  .metric-val, #pred-conf { color: #000 !important; }
+  input, select, textarea { color: #000 !important; background: #fff !important; border: 1px solid #999 !important; }
+}

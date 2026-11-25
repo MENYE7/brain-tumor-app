@@ -1,23 +1,54 @@
 import { preprocess, softmax, normalizedEntropy, colorfulness, normalizeCam, colormap,
-         maskContour, maxDiameter, headFraction } from "./core.js";
+         maskContour, maxDiameter, headFraction, filterComponents } from "./core.js";
 
 const $ = (id) => document.getElementById(id);
 const LOW_CONFIDENCE = 0.6;   // en dessous : avertissement
-const COLOR_THRESHOLD = 0.08; // au-dessus : l'image n'est probablement pas une IRM
-// Règle de sécurité : « Absence de tumeur » n'est affiché que si le modèle est
-// assez sûr. Seuil lu dans meta.json ("healthy_threshold"), sinon 0,90.
-const DEFAULT_HEALTHY_THRESHOLD = 0.9;
+const COLOR_THRESHOLD = 0.08; // au-dessus : l'image n'est probablement pas un examen d'imagerie
+const DEFAULT_HEALTHY_THRESHOLD = 0.9; // seuil de sécurité si meta.json n'en fournit pas
 
-const LABELS_FR = {
-  "Glioma": "Gliome",
-  "Meningioma": "Méningiome",
-  "Pituitary": "Tumeur hypophysaire",
-  "No Tumor": "Absence de tumeur",
+// ---------- Les deux modules : IRM (tumeurs) et scanner (AVC) ----------
+const MODES = {
+  irm: {
+    meta: "model/meta.json", onnx: "model/brain_tumor.onnx",
+    segMeta: "model/seg_meta.json", segOnnx: "model/seg.onnx",
+    negative: "No Tumor",
+    labels: { Glioma: "Gliome", Meningioma: "Méningiome", Pituitary: "Tumeur hypophysaire", "No Tumor": "Absence de tumeur" },
+    subtitle: "Tumeurs cérébrales sur IRM · Projet IA Neurologie",
+    dropTitle: "Déposez une IRM ici",
+    segTitle: "Délimitation de la tumeur", segTag: "module 2",
+    noLesion: "Aucune délimitation : le modèle n'a pas détecté de tumeur.",
+    reviewSub: "Le modèle penche vers « Absence de tumeur », sans certitude suffisante pour l'exclure.",
+    segDesc: "Contour vert tracé par un second modèle (U-Net) entraîné sur 3 064 coupes IRM T1 avec contraste annotées par des experts (jeu de Jun Cheng, Figshare, CC BY 4.0). Les mesures en cm supposent le champ de vue indiqué : remplacez-le par celui de l'examen pour une mesure exacte. Estimation sur une seule coupe 2D, moins fiable sur les séquences T2/FLAIR.",
+    unavailable: "Module IRM indisponible sur ce site.",
+  },
+  ct: {
+    meta: "model/ct_meta.json", onnx: "model/ct_cls.onnx",
+    segMeta: "model/ct_seg_meta.json", segOnnx: "model/ct_seg.onnx",
+    negative: "Normal",
+    labels: { Hemorrhage: "Hémorragie intracrânienne", Ischemia: "AVC ischémique (lésion visible)", Normal: "Pas de lésion visible" },
+    subtitle: "AVC sur scanner cérébral sans injection · Projet IA Neurologie",
+    dropTitle: "Déposez une coupe de scanner cérébral ici",
+    segTitle: "Délimitation de la lésion", segTag: "module 3",
+    noLesion: "Aucune délimitation : le modèle n'a pas détecté de lésion sur cette coupe.",
+    reviewSub: "Le modèle penche vers « Pas de lésion visible », sans certitude suffisante pour l'exclure.",
+    segDesc: "Contour vert tracé par un second modèle (U-Net) entraîné sur des scanners sans injection annotés par des radiologues (ministère turc de la Santé, TEKNOFEST 2021). Les mesures en cm supposent le champ de vue indiqué. Estimation sur une seule coupe 2D.",
+    unavailable: "Le module Scanner · AVC n'est pas encore installé sur ce site (fichiers ct_cls.onnx / ct_meta.json absents).",
+  },
+};
+// Bandeaux d'orientation du module AVC (scanner)
+const CT_URGENCY = {
+  Hemorrhage: ["danger", "🚨 Hémorragie intracrânienne suspectée — URGENCE : avis neurologique / neurochirurgical immédiat. Faire confirmer par un radiologue."],
+  Ischemia: ["warn", "⚠️ AVC ischémique suspecté — URGENCE neurovasculaire : l'heure de début des symptômes est déterminante. Activer la filière AVC sans attendre."],
+  Normal: ["info", "ℹ️ Pas de lésion visible sur cette coupe. Un AVC ischémique récent (premières heures) est souvent invisible au scanner : en présence de signes cliniques d'AVC, l'urgence demeure."],
+  review: ["warn", "⚠️ Résultat incertain : une lésion ne peut pas être écartée. Relecture par un radiologue nécessaire ; en présence de signes cliniques d'AVC, l'urgence demeure."],
 };
 
-let session = null, meta = null, sourceImage = null, last = null;
-// Module 2 (segmentation) : chargé seulement quand une tumeur est suspectée
-let segSession = null, segMeta = null, segLoading = null, segUnavailable = false, seg = null;
+const S = {}; // état de chaque module : { session, meta, segSession, segMeta, segLoading, segUnavailable, loading, error }
+for (const k of Object.keys(MODES)) S[k] = {};
+let mode = "irm", sourceImage = null, last = null, seg = null;
+let protocols = null, protoKey = null, caseClosedAt = null;
+const M = () => MODES[mode];
+const ST = () => S[mode];
 
 // ---------- Chargement des modèles ----------
 async function fetchJSON(url) {
@@ -45,57 +76,106 @@ async function fetchWithProgress(url, onProgress) {
   return buf;
 }
 
-async function loadModel() {
-  const status = $("model-status");
-  try {
-    meta = await fetchJSON("model/meta.json");
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-    // Le numéro de version force le téléchargement du nouveau modèle après une mise à jour
-    const url = `model/brain_tumor.onnx?v=${encodeURIComponent(meta.version || meta.healthy_threshold || "1")}`;
-    const bytes = await fetchWithProgress(url, (p) => {
-      status.textContent = `Chargement du modèle… ${Math.round(p * 100)} %`;
-      $("model-bar").style.width = `${p * 100}%`;
-    });
-    status.textContent = "Initialisation…";
-    session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-    status.textContent = "Modèle prêt — l'analyse se fait entièrement sur votre appareil.";
-    $("model-progress").classList.add("done");
-    const archName = { efficientnet_v2_s: "EfficientNetV2-S", resnet50: "ResNet-50" }[meta.arch] || meta.arch;
-    if ($("arch-name") && archName) $("arch-name").textContent = archName;
-    updateButton();
-  } catch (e) {
-    console.error(e);
-    status.textContent = `Erreur de chargement du modèle : ${e.message}`;
-    status.classList.add("error");
-  }
+function setStatus(text, cls = "") {
+  const s = $("model-status");
+  s.textContent = text;
+  s.className = `status ${cls}`;
+}
+
+async function loadModel(m) {
+  const st = S[m], cfg = MODES[m];
+  if (st.session || st.loading) return st.loading;
+  st.loading = (async () => {
+    try {
+      st.meta = await fetchJSON(cfg.meta);
+      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+      const v = st.meta.version || st.meta.healthy_threshold || "1";
+      const bytes = await fetchWithProgress(`${cfg.onnx}?v=${encodeURIComponent(v)}`, (p) => {
+        if (mode === m) {
+          setStatus(`Chargement du modèle… ${Math.round(p * 100)} %`);
+          $("model-bar").style.width = `${p * 100}%`;
+          $("model-progress").classList.remove("done");
+        }
+      });
+      if (mode === m) setStatus("Initialisation…");
+      st.session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+      st.error = null;
+    } catch (e) {
+      console.warn(e);
+      st.error = cfg.unavailable;
+    } finally {
+      st.loading = null;
+      if (mode === m) refreshModeUI();
+    }
+  })();
+  return st.loading;
 }
 
 function loadSegModel() {
-  if (segSession || segUnavailable) return Promise.resolve(segSession);
-  if (segLoading) return segLoading;
-  segLoading = (async () => {
+  const st = ST(), cfg = M();
+  if (st.segSession || st.segUnavailable) return Promise.resolve(st.segSession);
+  if (st.segLoading) return st.segLoading;
+  st.segLoading = (async () => {
     try {
-      segMeta = await fetchJSON("model/seg_meta.json");
-      const bytes = await fetchWithProgress(`model/seg.onnx?v=${encodeURIComponent(segMeta.version || "1")}`, (p) => {
+      st.segMeta = await fetchJSON(cfg.segMeta);
+      const bytes = await fetchWithProgress(`${cfg.segOnnx}?v=${encodeURIComponent(st.segMeta.version || "1")}`, (p) => {
         $("seg-status").textContent = `Chargement du module de délimitation… ${Math.round(p * 100)} %`;
       });
-      segSession = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-      if (!$("fov").dataset.touched) $("fov").value = segMeta.default_fov_mm || 250;
-      return segSession;
+      st.segSession = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+      return st.segSession;
     } catch (e) {
       console.warn("Module de délimitation indisponible :", e.message);
-      segUnavailable = true;
+      st.segUnavailable = true;
       return null;
     } finally {
-      segLoading = null;
+      st.segLoading = null;
     }
   })();
-  return segLoading;
+  return st.segLoading;
+}
+
+// ---------- Changement de module ----------
+function refreshModeUI() {
+  const st = ST(), cfg = M();
+  document.querySelectorAll(".mode").forEach((b) => {
+    const on = b.dataset.mode === mode;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+  $("subtitle").textContent = cfg.subtitle;
+  $("drop-title").textContent = cfg.dropTitle;
+  $("seg-title").textContent = cfg.segTitle;
+  $("seg-tag").textContent = cfg.segTag;
+  $("seg-desc").textContent = cfg.segDesc;
+  if (st.session) {
+    setStatus("Modèle prêt — l'analyse se fait entièrement sur votre appareil.");
+    $("model-progress").classList.add("done");
+    const archName = { efficientnet_v2_s: "EfficientNetV2-S", resnet50: "ResNet-50" }[st.meta.arch] || st.meta.arch;
+    if (archName) $("arch-name").textContent = archName;
+  } else if (st.error) {
+    setStatus(st.error, "error");
+    $("model-progress").classList.add("done");
+  } else {
+    setStatus("Chargement du modèle…");
+  }
+  updateButton();
+}
+
+function switchMode(m) {
+  if (m === mode || !MODES[m]) return;
+  mode = m;
+  last = null; seg = null;
+  $("results").hidden = true;
+  $("protocol").hidden = true;
+  $("notices").innerHTML = "";
+  if (sourceImage) drawPreview();
+  refreshModeUI();
+  loadModel(m);
 }
 
 // ---------- Image ----------
 function updateButton() {
-  $("analyze").disabled = !(session && sourceImage);
+  $("analyze").disabled = !(ST().session && sourceImage);
 }
 
 function handleFile(file) {
@@ -111,6 +191,7 @@ function handleFile(file) {
     seg = null;
     drawPreview();
     $("results").hidden = true;
+    $("protocol").hidden = true;
     $("notices").innerHTML = "";
     $("preview-wrap").hidden = false;
     $("file-name").textContent = file.name;
@@ -152,7 +233,7 @@ function upsampleMask(prob, S, w, h, thr) {
   const mask = new Uint8Array(w * h);
   const t = thr * 255;
   for (let i = 0; i < w * h; i++) mask[i] = d[4 * i] >= t ? 1 : 0;
-  return mask;
+  return filterComponents(mask, w, h); // ignore les petits fragments isolés (bruit)
 }
 
 function drawPreview() {
@@ -188,7 +269,7 @@ function drawPreview() {
     ctx.globalAlpha = 1;
   }
 
-  // Module 2 : contour de la tumeur
+  // Contour de la lésion (modules 2 et 3)
   if (seg && seg.count > 0 && $("seg-toggle").checked) {
     const W = canvas.width, H = canvas.height;
     const mask = upsampleMask(seg.prob, seg.S, W, H, seg.thr);
@@ -202,7 +283,7 @@ function drawPreview() {
           !mask[i - 1] || !mask[i + 1] || !mask[i - W] || !mask[i + W];
         const p = 4 * i;
         if (edge) { o[p] = 0; o[p + 1] = 255; o[p + 2] = 120; }
-        else { o[p] = o[p] * 0.75 + 0 * 0.25; o[p + 1] = o[p + 1] * 0.75 + 255 * 0.25; o[p + 2] = o[p + 2] * 0.75 + 120 * 0.25; }
+        else { o[p] *= 0.75; o[p + 1] = o[p + 1] * 0.75 + 64; o[p + 2] = o[p + 2] * 0.75 + 30; }
       }
     }
     ctx.putImageData(overlay, 0, 0);
@@ -212,6 +293,7 @@ function drawPreview() {
 // ---------- Inférence ----------
 async function analyze() {
   const btn = $("analyze");
+  const st = ST(), m = mode;
   btn.disabled = true;
   btn.textContent = "Analyse en cours…";
   $("notices").innerHTML = "";
@@ -219,11 +301,12 @@ async function analyze() {
   try {
     const pix = getPixels(sourceImage);
     const { data, width, height } = pix;
-    const size = meta.input_size;
-    const input = preprocess(data, width, height, size, meta.mean, meta.std);
+    const size = st.meta.input_size;
+    const input = preprocess(data, width, height, size, st.meta.mean, st.meta.std);
     const t0 = performance.now();
-    const out = await session.run({ input: new ort.Tensor("float32", input, [1, 3, size, size]) });
+    const out = await st.session.run({ input: new ort.Tensor("float32", input, [1, 3, size, size]) });
     const ms = performance.now() - t0;
+    if (m !== mode) return; // l'utilisateur a changé de module pendant le calcul
     const probs = softmax(out.logits.data);
     const camDims = out.cam.dims; // [1, K, h, w]
     last = { probs, cam: out.cam.data, camShape: [camDims[2], camDims[3]] };
@@ -239,41 +322,43 @@ async function analyze() {
 }
 
 async function runSegmentation(pix, suspect) {
-  const box = $("seg-section");
-  box.hidden = false;
+  $("seg-section").hidden = false;
   $("seg-metrics").hidden = true;
   $("seg-controls").hidden = true;
   $("cam-toggle").checked = true; // Grad-CAM visible tant qu'aucun contour n'est tracé
   if (!suspect) {
-    $("seg-status").textContent = "Aucune délimitation : le modèle n'a pas détecté de tumeur.";
+    $("seg-status").textContent = M().noLesion;
     return;
   }
   $("seg-status").textContent = "Chargement du module de délimitation…";
   const s = await loadSegModel();
+  const segMeta = ST().segMeta;
   if (!s) {
     $("seg-status").textContent = "Module de délimitation non disponible sur ce site.";
     return;
   }
-  const S = segMeta.input_size;
-  const x = preprocess(pix.data, pix.width, pix.height, S, segMeta.mean, segMeta.std);
-  const out = await s.run({ input: new ort.Tensor("float32", x, [1, 3, S, S]) });
+  if (!$("fov").dataset.touched) $("fov").value = segMeta.default_fov_mm || 250;
+  const Sz = segMeta.input_size;
+  const x = preprocess(pix.data, pix.width, pix.height, Sz, segMeta.mean, segMeta.std);
+  const out = await s.run({ input: new ort.Tensor("float32", x, [1, 3, Sz, Sz]) });
   const prob = out.prob.data;
   const thr = segMeta.threshold ?? 0.5;
-  // Statistiques à la résolution d'origine de l'image (lissée)
   const W = pix.width, H = pix.height;
   const scale = Math.min(1, 1024 / Math.max(W, H)); // limite le calcul pour les très grandes images
   const w = Math.round(W * scale), h = Math.round(H * scale);
-  const mask = upsampleMask(prob, S, w, h, thr);
-  const { count, contour } = maskContour(mask, w, h);
-  seg = { prob, S, thr, count, contour, w, h, W, H, head: headFraction(pix.data) };
+  const mask = upsampleMask(prob, Sz, w, h, thr);
+  const { count } = maskContour(mask, w, h);                       // surface : toutes les lésions
+  const main = filterComponents(Uint8Array.from(mask), w, h, 1.0, 0); // diamètre : lésion principale
+  const { contour } = maskContour(main, w, h);
+  seg = { prob, S: Sz, thr, count, contour, w, h, W, H, head: headFraction(pix.data) };
   if (count === 0) {
-    $("seg-status").textContent = "Le module n'a pas délimité de zone tumorale nette sur cette coupe. Cela n'exclut pas une tumeur.";
+    $("seg-status").textContent = `Le module n'a pas délimité de zone nette sur cette coupe. Cela n'exclut pas une ${mode === "ct" ? "lésion" : "tumeur"}.`;
     drawPreview();
     return;
   }
   $("seg-status").textContent = "";
   // Contour disponible : on masque Grad-CAM par défaut pour éviter de confondre
-  // « ce qui a influencé le diagnostic » et « où se trouve la tumeur ».
+  // « ce qui a influencé le diagnostic » et « où se trouve la lésion ».
   $("cam-toggle").checked = false;
   $("seg-controls").hidden = false;
   $("seg-metrics").hidden = false;
@@ -293,28 +378,48 @@ function updateSegMetrics() {
   $("m-part").textContent = `${(100 * frac / Math.max(seg.head, 1e-6)).toFixed(1)} %`;
 }
 
-function label(name) { return LABELS_FR[name] ? `${LABELS_FR[name]}` : name; }
+function label(name) { return M().labels[name] || name; }
 
-/** Affiche le résultat ; renvoie true si une tumeur est suspectée (module 2 à lancer). */
+function setUrgency(kind, text) {
+  const u = $("urgency");
+  if (!text) { u.hidden = true; return; }
+  u.className = `urgency ${kind}`;
+  u.textContent = text;
+  u.hidden = false;
+}
+
+/** Affiche le résultat ; renvoie true si une lésion est suspectée (délimitation à lancer). */
 function renderResults(probs, ms, color) {
+  const meta = ST().meta, cfg = M();
   const classes = meta.classes;
+  const negative = meta.negative_class || cfg.negative;
   const order = probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]);
   const [pTop, iTop] = order[0];
 
   const healthyThreshold = Number(meta.healthy_threshold ?? DEFAULT_HEALTHY_THRESHOLD);
-  const uncertainHealthy = classes[iTop] === "No Tumor" && pTop < healthyThreshold;
+  const uncertainHealthy = classes[iTop] === negative && pTop < healthyThreshold;
   $("pred-label").style.color = uncertainHealthy ? "#f2b84b" : "";
   $("pred-conf").style.color = uncertainHealthy ? "#f2b84b" : "";
 
   if (uncertainHealthy) {
     $("pred-label").textContent = "⚠️ À revoir par un radiologue";
-    $("pred-sub").textContent = `Le modèle penche vers « Absence de tumeur », sans certitude suffisante pour l'exclure.`;
+    $("pred-sub").textContent = cfg.reviewSub;
   } else {
     $("pred-label").textContent = label(classes[iTop]);
     $("pred-sub").textContent = classes[iTop];
   }
   $("pred-conf").textContent = `${(pTop * 100).toFixed(1)} %`;
   $("timing").textContent = `Inférence locale : ${ms.toFixed(0)} ms`;
+
+  if (mode === "ct") {
+    const key = uncertainHealthy ? "review" : classes[iTop];
+    const [kind, text] = CT_URGENCY[key] || [];
+    setUrgency(kind, text);
+    renderProtocol(key);
+  } else {
+    setUrgency(null, null);
+    $("protocol").hidden = true;
+  }
 
   const list = $("probs");
   list.innerHTML = "";
@@ -332,18 +437,127 @@ function renderResults(probs, ms, color) {
   sel.value = String(iTop);
 
   if (uncertainHealthy) {
-    showNotice(`Règle de sécurité : une absence de tumeur n'est annoncée que si sa probabilité atteint ${(healthyThreshold * 100).toFixed(0)} %. Ici, elle est de ${(pTop * 100).toFixed(1)} % : une tumeur ne peut pas être écartée. Faites relire l'examen par un radiologue.`, "warn");
+    showNotice(`Règle de sécurité : « ${label(negative)} » n'est annoncé que si sa probabilité atteint ${(healthyThreshold * 100).toFixed(0)} %. Ici, elle est de ${(pTop * 100).toFixed(1)} % : une lésion ne peut pas être écartée. Faites relire l'examen par un radiologue.`, "warn");
   }
   if (color > COLOR_THRESHOLD) {
-    showNotice("Cette image est en couleur : elle ne ressemble pas à une IRM. Le modèle classe n'importe quelle image dans l'une des 4 catégories ; ce résultat n'a probablement aucun sens.", "warn");
+    showNotice("Cette image est en couleur : elle ne ressemble pas à un examen d'imagerie cérébrale. Le modèle classe n'importe quelle image dans l'une de ses catégories ; ce résultat n'a probablement aucun sens.", "warn");
   }
   if (pTop < LOW_CONFIDENCE || normalizedEntropy(probs) > 0.6) {
     showNotice("Confiance faible : le modèle hésite entre plusieurs classes. Ne tirez aucune conclusion de ce résultat.", "warn");
   }
+  if (mode === "ct") {
+    showNotice("Une seule coupe est analysée : une lésion présente sur d'autres coupes du scanner peut être manquée. Examinez l'ensemble des coupes.", "info");
+  }
 
   $("results").hidden = false;
   drawPreview();
-  return classes[iTop] !== "No Tumor" || uncertainHealthy;
+  return classes[iTop] !== negative || uncertainHealthy;
+}
+
+// ---------- Conduite à tenir + fiche de suivi (module AVC) ----------
+const pad = (n) => String(n).padStart(2, "0");
+const localNow = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmtDur = (min) => `${Math.floor(min / 60)} h ${pad(Math.round(min % 60))}`;
+
+function checklistItem(step, srcNames) {
+  const li = document.createElement("li");
+  const lab = document.createElement("label");
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.addEventListener("change", () => li.classList.toggle("done", cb.checked));
+  const span = document.createElement("span");
+  span.textContent = step.texte + " ";
+  const src = document.createElement("span");
+  src.className = "src";
+  src.textContent = srcNames[step.source] ? `[${step.source}]` : "";
+  span.appendChild(src);
+  lab.append(cb, span);
+  li.appendChild(lab);
+  return li;
+}
+
+async function renderProtocol(key) {
+  try {
+    protocols = protocols || await fetchJSON("protocols/avc.json");
+  } catch (e) {
+    console.warn("Fiches « conduite à tenir » indisponibles :", e.message);
+    $("protocol").hidden = true;
+    return;
+  }
+  protoKey = key;
+  const P = protocols;
+  const base = P.resultats[key === "review" ? "Normal" : key];
+  if (!base) { $("protocol").hidden = true; return; }
+  $("proto-title").textContent = "Conduite à tenir — repères issus des recommandations";
+  const valid = P.statut === "validé" || P.statut === "valide";
+  const st = $("proto-status");
+  st.className = `proto-status ${valid ? "valid" : "draft"}`;
+  st.textContent = valid ? `Validé par ${P.valide_par || "—"} (${P.date_validation || "—"})` : `BROUILLON v${P.version} — non validé par l'équipe médicale`;
+  $("proto-warning").textContent = P.avertissement;
+  const names = Object.fromEntries(Object.entries(P.sources).map(([k, v]) => [k, v.nom]));
+  const common = $("proto-common");
+  common.innerHTML = "";
+  P.commun.forEach((stp) => common.appendChild(checklistItem(stp, names)));
+  $("proto-specific-title").textContent = key === "review"
+    ? "Résultat incertain : traiter comme une suspicion d'AVC tant qu'une lésion n'est pas exclue"
+    : base.titre;
+  const spec = $("proto-specific");
+  spec.innerHTML = "";
+  base.etapes.forEach((stp) => spec.appendChild(checklistItem(stp, names)));
+  const srcBox = $("proto-sources");
+  srcBox.innerHTML = "";
+  Object.entries(P.sources).forEach(([k, v], i) => {
+    if (i) srcBox.append(" · ");
+    if (v.url) {
+      const a = document.createElement("a");
+      a.href = v.url; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = `[${k}] ${v.nom}`;
+      srcBox.appendChild(a);
+    } else {
+      srcBox.append(`[${k}] ${v.nom}`);
+    }
+  });
+  if (!$("case-scan").value) $("case-scan").value = localNow();
+  $("protocol").hidden = false;
+  updateDelay();
+}
+
+function updateDelay() {
+  const box = $("case-delay");
+  const onset = $("case-onset").value ? new Date($("case-onset").value) : null;
+  const arrival = $("case-arrival").value ? new Date($("case-arrival").value) : null;
+  const scan = $("case-scan").value ? new Date($("case-scan").value) : null;
+  const ref = caseClosedAt || new Date();
+  const parts = [];
+  let cls = "ok";
+  if (arrival && scan && scan >= arrival) parts.push(`Délai arrivée → scanner : ${fmtDur((scan - arrival) / 60000)}.`);
+  if (onset && ref >= onset) {
+    const min = (ref - onset) / 60000;
+    parts.push(`Temps écoulé depuis le début des symptômes : ${fmtDur(min)}.`);
+    if (protoKey && protoKey !== "Hemorrhage") {
+      if (min <= 270) parts.push(`Dans la fenêtre standard de thrombolyse de 4 h 30 (si le patient est éligible) : il reste ${fmtDur(270 - min)}.`);
+      else if (min <= 540) { cls = "warn"; parts.push("Au-delà de 4 h 30 : thrombolyse seulement chez certains patients, sur critères d'imagerie avancée (jusqu'à 9 h)."); }
+      else { cls = "late"; parts.push("Au-delà de 9 h : hors des fenêtres de thrombolyse citées. Avis neurologique pour les autres options (thrombectomie selon l'imagerie et le centre)."); }
+    }
+  }
+  box.className = `case-delay ${cls}`;
+  box.textContent = parts.join(" ");
+  box.hidden = parts.length === 0;
+}
+
+function closeCase() {
+  const msg = $("case-closed");
+  if (!$("case-decision").value) {
+    msg.hidden = false;
+    msg.textContent = "Renseignez l'orientation / décision avant de clôturer le cas.";
+    return;
+  }
+  caseClosedAt = new Date();
+  ["case-id", "case-onset", "case-arrival", "case-scan", "case-decision", "case-notes"].forEach((id) => { $(id).disabled = true; });
+  $("case-close").disabled = true;
+  msg.hidden = false;
+  msg.textContent = `Cas clôturé le ${caseClosedAt.toLocaleString("fr-FR")} — décision : ${$("case-decision").value}. Imprimez la fiche pour l'archiver. Pour un nouveau patient, rechargez la page.`;
+  updateDelay();
 }
 
 function showNotice(text, kind = "warn") {
@@ -366,6 +580,14 @@ window.addEventListener("paste", (e) => {
 $("analyze").addEventListener("click", analyze);
 ["cam-toggle", "cam-class", "cam-opacity", "seg-toggle"].forEach((id) => $(id).addEventListener("input", drawPreview));
 $("fov").addEventListener("input", () => { $("fov").dataset.touched = "1"; updateSegMetrics(); });
+document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", () => switchMode(b.dataset.mode)));
+["case-onset", "case-arrival", "case-scan"].forEach((id) => $(id).addEventListener("input", updateDelay));
+$("case-print").addEventListener("click", () => window.print());
+$("case-close").addEventListener("click", closeCase);
+setInterval(() => { if (!$("protocol").hidden && !caseClosedAt) updateDelay(); }, 30000);
 window.addEventListener("resize", () => sourceImage && drawPreview());
 
-loadModel();
+// Ouverture directe sur un module : …/#scanner ou …/#irm
+if (/scanner|ct|avc/i.test(location.hash)) mode = "ct";
+refreshModeUI();
+loadModel(mode);

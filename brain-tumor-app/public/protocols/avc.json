@@ -1,0 +1,59 @@
+{
+  "titre": "Repères de conduite à tenir — suspicion d'AVC (scanner sans injection)",
+  "version": "0.1",
+  "statut": "brouillon",
+  "valide_par": "",
+  "date_validation": "",
+  "avertissement": "Synthèse pédagogique des recommandations AHA/ASA, à adapter aux protocoles et aux ressources de l'établissement. Ne remplace pas la décision du médecin. Contenu à faire relire et valider par un neurologue / urgentiste avant tout usage clinique.",
+  "commun": [
+    {"texte": "Noter l'heure de début des symptômes (ou l'heure à laquelle le patient a été vu normal pour la dernière fois) : elle conditionne les traitements.", "source": "AIS2026"},
+    {"texte": "Glycémie capillaire immédiate : une glycémie < 60 mg/dL (0,6 g/L ; 3,3 mmol/L) doit être traitée.", "source": "AIS2026"},
+    {"texte": "Évaluer la sévérité du déficit (score NIHSS) et la mesurer à nouveau en cas d'évolution.", "source": "AIS2026"},
+    {"texte": "Faire relire le scanner par un radiologue : l'outil analyse une seule coupe et peut se tromper.", "source": "OUTIL"}
+  ],
+  "resultats": {
+    "Hemorrhage": {
+      "titre": "Hémorragie intracrânienne suspectée",
+      "niveau": "danger",
+      "etapes": [
+        {"texte": "Pas de thrombolyse : l'hémorragie intracrânienne est une contre-indication.", "source": "AIS2026"},
+        {"texte": "Arrêter immédiatement tout anticoagulant et l'antagoniser le plus vite possible (AVK avec INR ≥ 2 : concentré de complexe prothrombinique à 4 facteurs plutôt que plasma frais congelé, puis vitamine K IV ; dabigatran : idarucizumab ; anti-Xa : andexanet alfa, ou CCP si indisponible).", "source": "ICH2022"},
+        {"texte": "Pression artérielle (HIC légère à modérée, PAS entre 150 et 220 mmHg) : viser une PAS de 140 mmHg, maintenue entre 130 et 150 mmHg ; descendre sous 130 mmHg est potentiellement dangereux. Débuter dans les 2 h, cible atteinte en 1 h, en évitant les variations brutales.", "source": "ICH2022"},
+        {"texte": "Avis neurochirurgical. Transfert vers un centre neurochirurgical en cas d'hydrocéphalie ; à discuter en cas d'hémorragie intraventriculaire ou de la fosse postérieure.", "source": "ICH2022"},
+        {"texte": "Angioscanner à envisager dans les premières heures (risque d'expansion de l'hématome, recherche d'une cause vasculaire chez les patients jeunes).", "source": "ICH2022"},
+        {"texte": "Surveiller la glycémie : traiter l'hypoglycémie et une hyperglycémie importante (> 180–200 mg/dL).", "source": "ICH2022"},
+        {"texte": "Pas d'antiépileptique préventif en l'absence de crise ; traiter les crises cliniques.", "source": "ICH2022"},
+        {"texte": "Patient sous aspirine sans chirurgie urgente : pas de transfusion de plaquettes (potentiellement dangereuse).", "source": "ICH2022"},
+        {"texte": "Patient non ambulatoire : compression pneumatique intermittente dès le jour du diagnostic.", "source": "ICH2022"}
+      ]
+    },
+    "Ischemia": {
+      "titre": "AVC ischémique suspecté",
+      "niveau": "warn",
+      "etapes": [
+        {"texte": "Activer la filière AVC. L'orientation dépend de l'organisation locale ; sans transfert rapide entre hôpitaux, orienter directement vers le centre le plus proche capable de thrombectomie.", "source": "AIS2026"},
+        {"texte": "Déficit invalidant dans les 4,5 h : thrombolyse IV (altéplase ou ténectéplase) chez les patients éligibles, sans attendre d'imagerie avancée, quel que soit le score NIHSS.", "source": "AIS2026"},
+        {"texte": "Entre 4,5 et 9 h, ou heure de début inconnue : thrombolyse seulement chez certains patients, sur critères d'imagerie avancée (IRM diffusion-FLAIR, perfusion).", "source": "AIS2026"},
+        {"texte": "Déficit non invalidant (ex. trouble sensitif isolé) dans les 4,5 h : la thrombolyse n'a pas montré de bénéfice ; la double antiagrégation plaquettaire est préférée.", "source": "AIS2026"},
+        {"texte": "Thrombectomie : traitement standard de l'occlusion d'un gros vaisseau (à rechercher par angioscanner). Occlusion du tronc basilaire : recommandation forte jusqu'à 24 h si NIHSS ≥ 10.", "source": "AIS2026"},
+        {"texte": "Pression artérielle < 185/110 mmHg avant la thrombolyse, puis < 180/105 mmHg pendant 24 h. Une baisse intensive de la PAS sous 140 mmHg n'est pas recommandée.", "source": "AIS2026"},
+        {"texte": "Glycémie : traiter une glycémie < 60 mg/dL ; un contrôle intensif (80–130 mg/dL) n'est pas recommandé.", "source": "AIS2026"},
+        {"texte": "Remarque : une lésion ischémique déjà nettement visible au scanner peut correspondre à un AVC plus ancien ou étendu ; l'éligibilité aux traitements relève du neurologue.", "source": "OUTIL"}
+      ]
+    },
+    "Normal": {
+      "titre": "Pas de lésion visible sur cette coupe",
+      "niveau": "info",
+      "etapes": [
+        {"texte": "Un scanner normal n'exclut pas un AVC ischémique récent. En présence de signes cliniques d'AVC, suivre la filière AVC ischémique : dans les 4,5 h, la thrombolyse se décide sur la clinique sans imagerie avancée (le scanner sert surtout à exclure une hémorragie).", "source": "AIS2026"},
+        {"texte": "Rechercher les diagnostics différentiels (« stroke mimics »), en commençant par l'hypoglycémie.", "source": "AIS2026"},
+        {"texte": "Vérifier les autres coupes du scanner : l'outil n'en analyse qu'une seule.", "source": "OUTIL"}
+      ]
+    }
+  },
+  "sources": {
+    "AIS2026": {"nom": "AHA/ASA 2026 — Guideline for the Early Management of Patients With Acute Ischemic Stroke (Stroke, 2026, doi:10.1161/STR.0000000000000513)", "url": "https://professional.heart.org/en/science-news/2026-guideline-for-the-early-management-of-patients-with-acute-ischemic-stroke/top-things-to-know"},
+    "ICH2022": {"nom": "AHA/ASA 2022 — Guideline for the Management of Patients With Spontaneous Intracerebral Hemorrhage (Stroke, 2022, doi:10.1161/STR.0000000000000407)", "url": "https://professional.heart.org/en/science-news/2022-guideline-for-the-management-of-patients-with-spontaneous-intracerebral-hemorrhage/top-things-to-know"},
+    "OUTIL": {"nom": "Limites de l'outil d'IA (analyse d'une seule coupe 2D)", "url": ""}
+  }
+}
