@@ -46,7 +46,14 @@ const CT_URGENCY = {
 const S = {}; // état de chaque module : { session, meta, segSession, segMeta, segLoading, segUnavailable, loading, error }
 for (const k of Object.keys(MODES)) S[k] = {};
 let mode = "irm", sourceImage = null, last = null, seg = null;
-let protocols = null, protoKey = null, caseClosedAt = null;
+let protocols = null, protoKey = null, caseClosedAt = null, confirmPending = false, gateBypass = false;
+// Contrôle du type d'examen (IRM / scanner), exécuté avant toute analyse
+const GATE = { session: null, meta: null, loading: null, unavailable: false };
+const MODE_OF = { MRI: "irm", CT: "ct" };
+const MODE_NAME = { irm: "une IRM", ct: "un scanner" };
+const TAB_NAME = { irm: "🧠 IRM · Tumeurs", ct: "⚡ Scanner · AVC" };
+const EXAM_FULL = { irm: "une IRM cérébrale", ct: "un scanner cérébral" };
+const pctTxt = (x) => `${(Math.floor(x * 1000) / 10).toLocaleString("fr-FR")} %`;
 const M = () => MODES[mode];
 const ST = () => S[mode];
 
@@ -109,6 +116,65 @@ async function loadModel(m) {
     }
   })();
   return st.loading;
+}
+
+function loadGate() {
+  if (GATE.session || GATE.unavailable) return Promise.resolve(GATE.session);
+  if (GATE.loading) return GATE.loading;
+  GATE.loading = (async () => {
+    try {
+      GATE.meta = await fetchJSON("model/modality_meta.json");
+      const bytes = await fetchWithProgress(`model/modality.onnx?v=${encodeURIComponent(GATE.meta.version || "1")}`, () => {});
+      GATE.session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    } catch (e) {
+      console.warn("Contrôle du type d'examen indisponible :", e.message);
+      GATE.unavailable = true;
+    } finally {
+      GATE.loading = null;
+    }
+    return GATE.session;
+  })();
+  return GATE.loading;
+}
+
+/** Renvoie { mode, conf } : type d'examen reconnu par le contrôle, ou null s'il est indisponible. */
+async function checkModality(pix) {
+  const g = await loadGate();
+  if (!g) return null;
+  const S = GATE.meta.input_size;
+  const x = preprocess(pix.data, pix.width, pix.height, S, GATE.meta.mean, GATE.meta.std);
+  const out = await g.run({ input: new ort.Tensor("float32", x, [1, 3, S, S]) });
+  const p = softmax(out.logits.data);
+  const i = p[0] >= p[1] ? 0 : 1;
+  return { mode: MODE_OF[GATE.meta.classes[i]], conf: p[i] };
+}
+
+function showSwitchNotice(target, conf) {
+  const d = document.createElement("div");
+  d.className = "notice error";
+  const t = document.createElement("p");
+  t.style.margin = "0 0 0.6rem";
+  t.textContent = `Cette image ressemble à ${MODE_NAME[target]} (contrôle du type d'examen : ${(conf * 100).toFixed(1)} %), ` +
+    `alors que l'onglet actif analyse ${MODE_NAME[mode]}. Aucun diagnostic n'a été produit : un modèle ne doit pas analyser un examen pour lequel il n'a pas été entraîné.`;
+  const b = document.createElement("button");
+  b.className = "secondary";
+  b.type = "button";
+  b.textContent = `Analyser dans l'onglet ${TAB_NAME[target]}`;
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    switchMode(target);
+    await loadModel(target);
+    if (S[target].session) analyze();
+  });
+  // Le clinicien reste maître : il peut confirmer le type d'examen et forcer l'analyse
+  const f = document.createElement("button");
+  f.className = "secondary";
+  f.type = "button";
+  f.style.marginLeft = "0.5rem";
+  f.textContent = `Je confirme : c'est ${MODE_NAME[mode]}, analyser ici`;
+  f.addEventListener("click", () => { gateBypass = true; analyze(); });
+  d.append(t, b, f);
+  $("notices").appendChild(d);
 }
 
 function loadSegModel() {
@@ -301,6 +367,22 @@ async function analyze() {
   try {
     const pix = getPixels(sourceImage);
     const { data, width, height } = pix;
+    const forced = gateBypass;
+    gateBypass = false;
+    const gate = await checkModality(pix);
+    if (m !== mode) return;
+    let gateWarning = null;
+    if (forced && gate && gate.mode !== m) {
+      gateWarning = `Analyse forcée par l'utilisateur : le contrôle du type d'examen indiquait ${MODE_NAME[gate.mode]} (${(gate.conf * 100).toFixed(1)} %). Interprétez le résultat avec prudence.`;
+    } else if (gate && gate.mode !== m && gate.conf >= 0.8) {
+      $("results").hidden = true;
+      $("protocol").hidden = true;
+      showSwitchNotice(gate.mode, gate.conf);
+      return;
+    }
+    if (!gateWarning && gate && gate.conf < (GATE.meta.min_confidence ?? 0.9)) {
+      gateWarning = `Type d'examen non reconnu avec certitude (${(gate.conf * 100).toFixed(0)} %) : vérifiez qu'il s'agit bien d'${EXAM_FULL[m]}.`;
+    }
     const size = st.meta.input_size;
     const input = preprocess(data, width, height, size, st.meta.mean, st.meta.std);
     const t0 = performance.now();
@@ -311,6 +393,7 @@ async function analyze() {
     const camDims = out.cam.dims; // [1, K, h, w]
     last = { probs, cam: out.cam.data, camShape: [camDims[2], camDims[3]] };
     const suspect = renderResults(probs, ms, colorfulness(data));
+    if (gateWarning) showNotice(gateWarning, "warn");
     await runSegmentation(pix, suspect);
   } catch (e) {
     console.error(e);
@@ -437,7 +520,7 @@ function renderResults(probs, ms, color) {
   sel.value = String(iTop);
 
   if (uncertainHealthy) {
-    showNotice(`Règle de sécurité : « ${label(negative)} » n'est annoncé que si sa probabilité atteint ${(healthyThreshold * 100).toFixed(0)} %. Ici, elle est de ${(pTop * 100).toFixed(1)} % : une lésion ne peut pas être écartée. Faites relire l'examen par un radiologue.`, "warn");
+    showNotice(`Règle de sécurité : « ${label(negative)} » n'est annoncé que si sa probabilité atteint ${pctTxt(healthyThreshold)}. Ici, elle est de ${(pTop * 100).toFixed(1)} % : une lésion ne peut pas être écartée. Faites relire l'examen par un radiologue.`, "warn");
   }
   if (color > COLOR_THRESHOLD) {
     showNotice("Cette image est en couleur : elle ne ressemble pas à un examen d'imagerie cérébrale. Le modèle classe n'importe quelle image dans l'une de ses catégories ; ce résultat n'a probablement aucun sens.", "warn");
@@ -530,12 +613,17 @@ function updateDelay() {
   const ref = caseClosedAt || new Date();
   const parts = [];
   let cls = "ok";
+  const now = new Date();
+  if (onset && onset > now) { cls = "warn"; parts.push("⚠️ L'heure de début des symptômes est dans le futur : vérifiez-la."); }
+  if (onset && arrival && onset > arrival) { cls = "warn"; parts.push("⚠️ Le début des symptômes est postérieur à l'arrivée aux urgences : vérifiez les heures (AVC survenu à l'hôpital ?)."); }
+  if (arrival && scan && scan < arrival) { cls = "warn"; parts.push("⚠️ L'heure du scanner est antérieure à l'arrivée aux urgences : vérifiez les heures."); }
   if (arrival && scan && scan >= arrival) parts.push(`Délai arrivée → scanner : ${fmtDur((scan - arrival) / 60000)}.`);
   if (onset && ref >= onset) {
     const min = (ref - onset) / 60000;
     parts.push(`Temps écoulé depuis le début des symptômes : ${fmtDur(min)}.`);
     if (protoKey && protoKey !== "Hemorrhage") {
-      if (min <= 270) parts.push(`Dans la fenêtre standard de thrombolyse de 4 h 30 (si le patient est éligible) : il reste ${fmtDur(270 - min)}.`);
+      if (min <= 270 && cls === "ok") parts.push(`Dans la fenêtre standard de thrombolyse de 4 h 30 (si le patient est éligible) : il reste ${fmtDur(270 - min)}.`);
+      else if (min <= 270) parts.push(`Dans la fenêtre de 4 h 30 (si les heures sont exactes) : il reste ${fmtDur(270 - min)}.`);
       else if (min <= 540) { cls = "warn"; parts.push("Au-delà de 4 h 30 : thrombolyse seulement chez certains patients, sur critères d'imagerie avancée (jusqu'à 9 h)."); }
       else { cls = "late"; parts.push("Au-delà de 9 h : hors des fenêtres de thrombolyse citées. Avis neurologique pour les autres options (thrombectomie selon l'imagerie et le centre)."); }
     }
@@ -550,6 +638,12 @@ function closeCase() {
   if (!$("case-decision").value) {
     msg.hidden = false;
     msg.textContent = "Renseignez l'orientation / décision avant de clôturer le cas.";
+    return;
+  }
+  if ($("case-decision").value.startsWith("Autre diagnostic") && protoKey && protoKey !== "Normal" && !confirmPending) {
+    confirmPending = true;
+    msg.hidden = false;
+    msg.textContent = "⚠️ L'outil suggère une lésion possible alors que la décision indique « AVC écarté ». Si c'est bien la décision médicale, cliquez de nouveau sur « Clôturer le cas » pour confirmer.";
     return;
   }
   caseClosedAt = new Date();
@@ -584,6 +678,7 @@ document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", ()
 ["case-onset", "case-arrival", "case-scan"].forEach((id) => $(id).addEventListener("input", updateDelay));
 $("case-print").addEventListener("click", () => window.print());
 $("case-close").addEventListener("click", closeCase);
+$("case-decision").addEventListener("change", () => { confirmPending = false; $("case-closed").hidden = true; });
 setInterval(() => { if (!$("protocol").hidden && !caseClosedAt) updateDelay(); }, 30000);
 window.addEventListener("resize", () => sourceImage && drawPreview());
 
@@ -591,3 +686,4 @@ window.addEventListener("resize", () => sourceImage && drawPreview());
 if (/scanner|ct|avc/i.test(location.hash)) mode = "ct";
 refreshModeUI();
 loadModel(mode);
+loadGate();

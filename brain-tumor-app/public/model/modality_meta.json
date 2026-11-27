@@ -1,0 +1,21 @@
+{
+  "task": "modality",
+  "classes": [
+    "MRI",
+    "CT"
+  ],
+  "input_size": 224,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "min_confidence": 0.9,
+  "test_acc": 0.9966666666666667,
+  "version": "202611271911"
+}
