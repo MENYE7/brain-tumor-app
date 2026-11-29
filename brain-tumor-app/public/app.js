@@ -46,7 +46,8 @@ const CT_URGENCY = {
 const S = {}; // état de chaque module : { session, meta, segSession, segMeta, segLoading, segUnavailable, loading, error }
 for (const k of Object.keys(MODES)) S[k] = {};
 let mode = "irm", sourceImage = null, last = null, seg = null;
-let protocols = null, protoKey = null, caseClosedAt = null, confirmPending = false, gateBypass = false;
+const PROTO = { irm: { file: "protocols/tumeur.json", data: null }, ct: { file: "protocols/avc.json", data: null } };
+let protoKey = null, caseClosedAt = null, confirmPending = false, gateBypass = false;
 // Contrôle du type d'examen (IRM / scanner), exécuté avant toute analyse
 const GATE = { session: null, meta: null, loading: null, unavailable: false };
 const MODE_OF = { MRI: "irm", CT: "ct" };
@@ -501,7 +502,7 @@ function renderResults(probs, ms, color) {
     renderProtocol(key);
   } else {
     setUrgency(null, null);
-    $("protocol").hidden = true;
+    renderProtocol(uncertainHealthy ? "review" : classes[iTop]);
   }
 
   const list = $("probs");
@@ -559,18 +560,36 @@ function checklistItem(step, srcNames) {
   return li;
 }
 
+let ctDecisionsHTML = null; // options d'origine (module AVC), conservées pour y revenir
 async function renderProtocol(key) {
+  const m = mode, slot = PROTO[m];
   try {
-    protocols = protocols || await fetchJSON("protocols/avc.json");
+    slot.data = slot.data || await fetchJSON(slot.file);
   } catch (e) {
     console.warn("Fiches « conduite à tenir » indisponibles :", e.message);
-    $("protocol").hidden = true;
+    if (m === mode) $("protocol").hidden = true;
     return;
   }
+  if (m !== mode) return; // l'utilisateur a changé d'onglet entre-temps
   protoKey = key;
-  const P = protocols;
-  const base = P.resultats[key === "review" ? "Normal" : key];
+  const P = slot.data;
+  const neg = MODES[m].negative;
+  const base = P.resultats[key === "review" ? neg : key];
   if (!base) { $("protocol").hidden = true; return; }
+  if (m === "irm") {
+    const text = key === "review" ? P.incertain?.bandeau : base.bandeau;
+    setUrgency(key === "review" ? "warn" : (base.niveau || "info"), text || null);
+  }
+  document.body.dataset.mode = m;
+  $("case-scan-label").textContent = m === "irm" ? "Analyse de l'IRM" : "Analyse du scanner";
+  const sel = $("case-decision");
+  if (ctDecisionsHTML === null) ctDecisionsHTML = sel.innerHTML;
+  if (!caseClosedAt) {
+    const wanted = P.fiche?.decisions
+      ? `<option value="">— à renseigner —</option>` + P.fiche.decisions.map((d) => `<option>${d.replace(/[<>&]/g, "")}</option>`).join("")
+      : ctDecisionsHTML;
+    if (sel.dataset.mode !== m) { sel.innerHTML = wanted; sel.dataset.mode = m; }
+  }
   $("proto-title").textContent = "Conduite à tenir — repères issus des recommandations";
   const valid = P.statut === "validé" || P.statut === "valide";
   const st = $("proto-status");
@@ -582,7 +601,7 @@ async function renderProtocol(key) {
   common.innerHTML = "";
   P.commun.forEach((stp) => common.appendChild(checklistItem(stp, names)));
   $("proto-specific-title").textContent = key === "review"
-    ? "Résultat incertain : traiter comme une suspicion d'AVC tant qu'une lésion n'est pas exclue"
+    ? (P.incertain?.titre || "Résultat incertain : traiter comme une suspicion d'AVC tant qu'une lésion n'est pas exclue")
     : base.titre;
   const spec = $("proto-specific");
   spec.innerHTML = "";
@@ -607,6 +626,27 @@ async function renderProtocol(key) {
 
 function updateDelay() {
   const box = $("case-delay");
+  if (mode === "irm") {
+    const next = $("case-next").value ? new Date(`${$("case-next").value}T00:00`) : null;
+    const scanT = $("case-scan").value ? new Date($("case-scan").value) : null;
+    const parts = [];
+    let cls = "ok";
+    if (next) {
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const days = Math.round((next - today) / 86400000);
+      if (scanT && next < new Date(scanT.getFullYear(), scanT.getMonth(), scanT.getDate())) { cls = "warn"; parts.push("⚠️ La prochaine étape est datée avant l'IRM : vérifiez la date."); }
+      else if (days > 0) parts.push(`Prochaine étape dans ${days} jour${days > 1 ? "s" : ""} (${next.toLocaleDateString("fr-FR")}).`);
+      else if (days === 0) parts.push("Prochaine étape prévue aujourd'hui.");
+      else if (!caseClosedAt) { cls = "warn"; parts.push(`⚠️ Date de la prochaine étape dépassée de ${-days} jour${-days > 1 ? "s" : ""} : vérifiez que le patient a bien été vu.`); }
+    } else if (!caseClosedAt) {
+      parts.push("Notez la date de la prochaine étape (réunion de concertation, consultation, IRM de contrôle) pour que le patient ne soit pas perdu de vue.");
+      cls = "warn";
+    }
+    box.className = `case-delay ${cls}`;
+    box.textContent = parts.join(" ");
+    box.hidden = parts.length === 0;
+    return;
+  }
   const onset = $("case-onset").value ? new Date($("case-onset").value) : null;
   const arrival = $("case-arrival").value ? new Date($("case-arrival").value) : null;
   const scan = $("case-scan").value ? new Date($("case-scan").value) : null;
@@ -640,14 +680,15 @@ function closeCase() {
     msg.textContent = "Renseignez l'orientation / décision avant de clôturer le cas.";
     return;
   }
-  if ($("case-decision").value.startsWith("Autre diagnostic") && protoKey && protoKey !== "Normal" && !confirmPending) {
+  const ruledOut = PROTO[mode].data?.fiche?.decision_ecartee || "Autre diagnostic";
+  if ($("case-decision").value.startsWith(ruledOut) && protoKey && protoKey !== MODES[mode].negative && !confirmPending) {
     confirmPending = true;
     msg.hidden = false;
-    msg.textContent = "⚠️ L'outil suggère une lésion possible alors que la décision indique « AVC écarté ». Si c'est bien la décision médicale, cliquez de nouveau sur « Clôturer le cas » pour confirmer.";
+    msg.textContent = `⚠️ L'outil suggère une lésion possible alors que la décision indique « ${mode === "irm" ? "tumeur écartée" : "AVC écarté"} ». Si c'est bien la décision médicale, cliquez de nouveau sur « Clôturer le cas » pour confirmer.`;
     return;
   }
   caseClosedAt = new Date();
-  ["case-id", "case-onset", "case-arrival", "case-scan", "case-decision", "case-notes"].forEach((id) => { $(id).disabled = true; });
+  ["case-id", "case-onset", "case-arrival", "case-scan", "case-next", "case-decision", "case-notes"].forEach((id) => { $(id).disabled = true; });
   $("case-close").disabled = true;
   msg.hidden = false;
   msg.textContent = `Cas clôturé le ${caseClosedAt.toLocaleString("fr-FR")} — décision : ${$("case-decision").value}. Imprimez la fiche pour l'archiver. Pour un nouveau patient, rechargez la page.`;
@@ -675,7 +716,7 @@ $("analyze").addEventListener("click", analyze);
 ["cam-toggle", "cam-class", "cam-opacity", "seg-toggle"].forEach((id) => $(id).addEventListener("input", drawPreview));
 $("fov").addEventListener("input", () => { $("fov").dataset.touched = "1"; updateSegMetrics(); });
 document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", () => switchMode(b.dataset.mode)));
-["case-onset", "case-arrival", "case-scan"].forEach((id) => $(id).addEventListener("input", updateDelay));
+["case-onset", "case-arrival", "case-scan", "case-next"].forEach((id) => $(id).addEventListener("input", updateDelay));
 $("case-print").addEventListener("click", () => window.print());
 $("case-close").addEventListener("click", closeCase);
 $("case-decision").addEventListener("change", () => { confirmPending = false; $("case-closed").hidden = true; });

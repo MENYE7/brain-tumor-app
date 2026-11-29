@@ -136,3 +136,6 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
   .metric-val, #pred-conf { color: #000 !important; }
   input, select, textarea { color: #000 !important; background: #fff !important; border: 1px solid #999 !important; }
 }
+/* Fiche de cas : champs propres à chaque module */
+body[data-mode="irm"] .ct-only { display: none; }
+body:not([data-mode="irm"]) .irm-only { display: none; }

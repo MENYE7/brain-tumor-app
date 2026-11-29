@@ -1,0 +1,95 @@
+{
+  "titre": "Repères de conduite à tenir — tumeur cérébrale suspectée sur IRM",
+  "version": "0.1",
+  "statut": "brouillon",
+  "valide_par": "",
+  "date_validation": "",
+  "avertissement": "Synthèse pédagogique des recommandations EANO, EANO-ESMO, SNO-EANO, Pituitary Society, Society for Endocrinology et Congress of Neurological Surgeons, à adapter aux protocoles et aux ressources de l'établissement. Ne remplace pas la décision du médecin. Contenu à faire relire et valider par un neurochirurgien, un neuro-oncologue ou un neurologue (et un endocrinologue pour l'hypophyse) avant tout usage clinique.",
+  "commun": [
+    {"id": "C1", "texte": "Rechercher d'abord les signes de gravité : troubles de la conscience, céphalées avec vomissements (hypertension intracrânienne), crise d'épilepsie, déficit qui s'aggrave, baisse brutale de la vision. S'ils sont présents : avis neurochirurgical urgent.", "source": "COMPL2021"},
+    {"id": "C2", "texte": "Faire relire l'IRM par un radiologue. L'outil ne connaît que trois types de tumeurs : il ne reconnaît ni les métastases, ni les lymphomes, ni les abcès ou les lésions inflammatoires, qui peuvent lui ressembler.", "source": "OUTIL"},
+    {"id": "C3", "texte": "Obtenir une IRM cérébrale complète, sans et avec injection de gadolinium, si elle n'a pas déjà été faite.", "source": "GLIO2021"},
+    {"id": "C4", "texte": "Corticoïdes seulement en cas d'œdème symptomatique, pas pour un œdème sans symptôme ou peu symptomatique. Ne pas en donner avant la biopsie si un lymphome ou une lésion inflammatoire est suspecté (sauf urgence vitale, après avis neurochirurgical).", "source": "GLIO2021"},
+    {"id": "C5", "texte": "Pas d'antiépileptique préventif chez un patient qui n'a jamais fait de crise. En cas de crise, traiter ; le lévétiracétam peut être préféré aux anciens antiépileptiques pour limiter les effets indésirables.", "source": "AED2021"},
+    {"id": "C6", "texte": "Présenter le dossier en réunion de concertation pluridisciplinaire (neuroradiologue, neuropathologiste, neurochirurgien, radiothérapeute, neuro-oncologue).", "source": "GLIO2021"}
+  ],
+  "resultats": {
+    "Glioma": {
+      "titre": "Tumeur intracérébrale de type gliome suspectée",
+      "niveau": "warn",
+      "bandeau": "⚠️ Tumeur intracérébrale suspectée (type gliome) — avis neurochirurgical rapide. Urgence immédiate en cas de troubles de la conscience, de crise ou de déficit qui s'aggrave.",
+      "etapes": [
+        {"id": "G1", "texte": "Penser aux autres diagnostics : métastase (cancer connu, lésions multiples), lymphome, abcès. En cas de doute, un bilan d'extension à la recherche d'un cancer primitif se discute.", "source": "BM2021"},
+        {"id": "G2", "texte": "Le traitement dépend de l'analyse du tissu (histologie et biologie moléculaire) : décider sans prélèvement seulement dans des situations exceptionnelles.", "source": "GLIO2021"},
+        {"id": "G3", "texte": "Chirurgie : exérèse maximale sans créer de nouveau déficit permanent, chaque fois que possible, dans un centre spécialisé. Si l'exérèse n'est pas faisable sans risque : biopsie stéréotaxique.", "source": "GLIO2021"},
+        {"id": "G4", "texte": "Analyses moléculaires sur le prélèvement (IDH, ATRX, codélétion 1p/19q, MGMT, etc.) : elles sont nécessaires au diagnostic selon la classification de l'OMS.", "source": "GLIO2021"},
+        {"id": "G5", "texte": "IRM de contrôle dans les 24 à 48 h après la chirurgie pour mesurer l'étendue de l'exérèse.", "source": "GLIO2021"},
+        {"id": "G6", "texte": "Proposer un soutien au patient et à ses proches, et une orientation vers les soins palliatifs lorsque c'est approprié.", "source": "GLIO2021"}
+      ]
+    },
+    "Meningioma": {
+      "titre": "Méningiome suspecté",
+      "niveau": "info",
+      "bandeau": "ℹ️ Méningiome suspecté — tumeur le plus souvent bénigne. Orientation selon les symptômes : avis neurochirurgical rapide si déficit, crise ou signes d'hypertension intracrânienne.",
+      "etapes": [
+        {"id": "M1", "texte": "Distinguer une découverte fortuite d'une tumeur qui donne des symptômes : la conduite à tenir n'est pas la même.", "source": "MEN2021"},
+        {"id": "M2", "texte": "Tumeur découverte fortuitement, sans symptôme : la surveillance par IRM est la première option.", "source": "MEN2021"},
+        {"id": "M3", "texte": "Quand un traitement est indiqué (symptômes, croissance) : la chirurgie est le premier choix, avec exérèse complète si elle est faisable sans risque.", "source": "MEN2021"},
+        {"id": "M4", "texte": "Petite tumeur dans une localisation difficile, ou patient non opérable : la radiochirurgie est une alternative.", "source": "MEN2021"},
+        {"id": "M5", "texte": "Après traitement, surveillance par IRM selon le grade OMS : grade 1 tous les 12 mois, grade 2 tous les 6 mois, grade 3 tous les 3 à 6 mois.", "source": "MEN2021"}
+      ]
+    },
+    "Pituitary": {
+      "titre": "Tumeur hypophysaire suspectée",
+      "niveau": "warn",
+      "bandeau": "⚠️ Tumeur hypophysaire suspectée — URGENCE si céphalée brutale, vomissements, baisse de la vision ou troubles de la conscience (apoplexie hypophysaire possible).",
+      "etapes": [
+        {"id": "P1", "texte": "Apoplexie suspectée (céphalée brutale, vomissements, troubles visuels, troubles de la conscience) : bilan sanguin urgent avec ionogramme et cortisol. Hydrocortisone en cas d'instabilité hémodynamique, de troubles de la conscience, de baisse de l'acuité visuelle ou de déficit sévère du champ visuel. Avis neurochirurgical et endocrinologique immédiat.", "source": "APO2011"},
+        {"id": "P2", "texte": "Chirurgie à envisager en urgence si l'acuité visuelle est très diminuée, si le déficit du champ visuel est sévère et persiste ou s'aggrave, ou si la conscience se dégrade.", "source": "APO2011"},
+        {"id": "P3", "texte": "Doser la prolactine chez tous les patients, et évaluer tous les axes hormonaux de l'antéhypophyse (recherche d'une insuffisance hypophysaire).", "source": "NFPA2016"},
+        {"id": "P4", "texte": "Un prolactinome se traite en général d'abord par un agoniste dopaminergique, même s'il est volumineux : connaître la prolactine avant toute décision chirurgicale.", "source": "PROL2023"},
+        {"id": "P5", "texte": "Examen ophtalmologique avec champ visuel (périmétrie automatisée) : les déficits passent souvent inaperçus du patient.", "source": "NFPA2016"},
+        {"id": "P6", "texte": "Orienter vers une équipe spécialisée de l'hypophyse (endocrinologue et neurochirurgien).", "source": "NFPA2016"}
+      ]
+    },
+    "No Tumor": {
+      "titre": "Pas de tumeur visible sur cette coupe",
+      "niveau": "info",
+      "bandeau": "ℹ️ Pas de tumeur visible sur cette coupe. Une lésion présente sur d'autres coupes, ou d'un autre type que ceux que l'outil connaît, n'est pas exclue.",
+      "etapes": [
+        {"id": "N1", "texte": "Examiner toutes les coupes et toutes les séquences de l'IRM : l'outil n'analyse qu'une seule coupe.", "source": "OUTIL"},
+        {"id": "N2", "texte": "Si les symptômes persistent, rechercher les autres causes : l'outil ne reconnaît que trois types de tumeurs (pas les métastases, lymphomes, abcès, lésions inflammatoires ou vasculaires).", "source": "OUTIL"},
+        {"id": "N3", "texte": "Déficit brutal ou céphalée brutale : penser à un AVC ou à une hémorragie et suivre la filière d'urgence (onglet Scanner · AVC).", "source": "OUTIL"}
+      ]
+    }
+  },
+  "incertain": {
+    "titre": "Résultat incertain : traiter comme une tumeur possible tant que le radiologue ne l'a pas écartée",
+    "bandeau": "⚠️ Résultat incertain : une tumeur ne peut pas être écartée. Relecture par un radiologue nécessaire."
+  },
+  "fiche": {
+    "champs": "irm",
+    "decisions": [
+      "Avis neurochirurgical urgent / hospitalisation",
+      "Dossier inscrit en réunion de concertation pluridisciplinaire",
+      "Adressé en consultation de neurochirurgie",
+      "Adressé en endocrinologie (hypophyse)",
+      "Surveillance par IRM",
+      "Bilan complémentaire en cours",
+      "Autre diagnostic (tumeur écartée)",
+      "Autre"
+    ],
+    "decision_ecartee": "Autre diagnostic"
+  },
+  "sources": {
+    "GLIO2021": {"nom": "EANO 2021 — Guidelines on the diagnosis and treatment of diffuse gliomas of adulthood (Weller et al., Nat Rev Clin Oncol 2021;18:170-186, doi:10.1038/s41571-020-00447-z)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7904519/"},
+    "MEN2021": {"nom": "EANO 2021 — Guideline on the diagnosis and management of meningiomas (Goldbrunner et al., Neuro-Oncology 2021;23:1821-1834, doi:10.1093/neuonc/noab150)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8563316/"},
+    "BM2021": {"nom": "EANO-ESMO 2021 — Brain metastasis from solid tumours (Le Rhun et al., Ann Oncol 2021;32:1332-1347, doi:10.1016/j.annonc.2021.07.016)", "url": "https://www.esmo.org/guidelines/neuro-oncology/brain-metastasis-from-solid-tumours"},
+    "COMPL2021": {"nom": "EANO-ESMO 2021 — Neurological and vascular complications of primary and secondary brain tumours (Roth et al., Ann Oncol 2021;32:171-182, doi:10.1016/j.annonc.2020.11.003)", "url": "https://www.esmo.org/guidelines/neuro-oncology/neurological-and-vascular-complications-of-primary-and-secondary-brain-tumours"},
+    "AED2021": {"nom": "SNO-EANO 2021 — Anticonvulsant prophylaxis in patients with newly diagnosed brain tumors (Walbert et al., Neuro-Oncology 2021;23:1835-1844, doi:10.1093/neuonc/noab152)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8563323/"},
+    "APO2011": {"nom": "Society for Endocrinology 2011 — UK guidelines for the management of pituitary apoplexy (Rajasekaran et al., Clin Endocrinol 2011;74:9-20)", "url": ""},
+    "NFPA2016": {"nom": "Congress of Neurological Surgeons 2016 — Guidelines on the management of patients with nonfunctioning pituitary adenomas (Neurosurgery 2016)", "url": "https://www.cns.org/guidelines/management-nonfunctioning-pituitary-adenomas/3-pretreatment-endocrine-evaluation"},
+    "PROL2023": {"nom": "Pituitary Society 2023 — Diagnosis and management of prolactin-secreting pituitary adenomas (Petersenn et al., Nat Rev Endocrinol 2023;19:722-740, doi:10.1038/s41574-023-00886-5)", "url": ""},
+    "OUTIL": {"nom": "Limites de l'outil d'IA (une seule coupe 2D, trois types de tumeurs)", "url": ""}
+  }
+}

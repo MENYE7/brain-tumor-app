@@ -109,9 +109,10 @@
         <p class="muted small">Aucune donnée n'est enregistrée ni envoyée : imprimez ou enregistrez la fiche en PDF pour l'archiver dans le dossier du patient.</p>
         <div class="case-grid">
           <label>N° de dossier (facultatif)<input id="case-id" type="text" autocomplete="off" /></label>
-          <label>Début des symptômes / vu normal pour la dernière fois<input id="case-onset" type="datetime-local" /></label>
-          <label>Arrivée aux urgences<input id="case-arrival" type="datetime-local" /></label>
-          <label>Analyse du scanner<input id="case-scan" type="datetime-local" /></label>
+          <label class="ct-only">Début des symptômes / vu normal pour la dernière fois<input id="case-onset" type="datetime-local" /></label>
+          <label class="ct-only">Arrivée aux urgences<input id="case-arrival" type="datetime-local" /></label>
+          <label><span id="case-scan-label">Analyse du scanner</span><input id="case-scan" type="datetime-local" /></label>
+          <label class="irm-only">Prochaine étape prévue le (RCP, consultation, IRM)<input id="case-next" type="date" /></label>
           <label>Orientation / décision
             <select id="case-decision">
               <option value="">— à renseigner —</option>
