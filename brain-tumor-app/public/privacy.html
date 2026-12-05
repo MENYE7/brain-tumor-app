@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité — Neuro-triage IA (neuro-trage)</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; line-height: 1.6; color: #1d2433; }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  h2 { font-size: 1.15rem; margin-top: 28px; }
+  .meta { color: #5b6475; font-size: .9rem; }
+  .lang { border-top: 1px solid #dde1e8; margin-top: 40px; padding-top: 8px; }
+  nav a { margin-right: 12px; }
+</style>
+</head>
+<body>
+<nav><a href="#fr">Français</a><a href="#en">English</a><a href="terms.html">Conditions d'utilisation / Terms</a></nav>
+
+<section id="fr">
+<h1>Politique de confidentialité</h1>
+<p class="meta">Application Jira « Neuro-triage IA » (identifiant Forge : neuro-trage) · Éditeur : MNDESIGN (Menye Georges) · Dernière mise à jour : 5 décembre 2026</p>
+
+<h2>1. Objet</h2>
+<p>Neuro-triage IA est une application Atlassian Forge pour Jira, développée dans le cadre du hackathon Codegeist 2026. Elle analyse des coupes d'IRM ou de scanner cérébral jointes à un ticket Jira et propose un tri : suspicion de tumeur cérébrale (IRM) ou d'AVC (scanner). C'est un outil pédagogique et de recherche, <strong>pas un dispositif médical</strong>.</p>
+
+<h2>2. Données traitées</h2>
+<ul>
+  <li><strong>Images jointes au ticket</strong> (PNG ou JPEG) que l'utilisateur choisit d'analyser.</li>
+  <li><strong>Informations du ticket</strong> nécessaires au fonctionnement : clé du ticket, liste des pièces jointes, et identifiant du compte Atlassian de la personne qui lance l'analyse.</li>
+</ul>
+
+<h2>3. Comment les données sont utilisées</h2>
+<ul>
+  <li>L'image est téléchargée depuis Jira par une fonction Forge hébergée par Atlassian, analysée <strong>en mémoire</strong>, puis supprimée à la fin du calcul. L'application ne conserve <strong>aucune copie</strong> des images.</li>
+  <li>Le résultat (classe prédite, probabilités, recommandation) est écrit <strong>uniquement dans votre site Jira</strong> : commentaire, étiquette, priorité et propriété du ticket. Vous pouvez le modifier ou le supprimer à tout moment depuis Jira.</li>
+  <li>L'application ne possède aucun serveur ni aucune base de données propre en dehors de l'infrastructure Atlassian Forge.</li>
+</ul>
+
+<h2>4. Services externes</h2>
+<p>Pour fonctionner, l'application télécharge ses <strong>modèles d'IA</strong> depuis <code>brain-tumor-app-dusky.vercel.app</code> et son <strong>moteur de calcul</strong> (ONNX Runtime) depuis <code>cdn.jsdelivr.net</code>. Ces téléchargements sont des fichiers publics et <strong>aucune image ni aucune donnée de ticket n'est envoyée</strong> à ces services.</p>
+
+<h2>5. Partage, publicité, suivi</h2>
+<p>Aucune donnée n'est vendue, partagée avec des tiers ni utilisée à des fins publicitaires. L'application n'utilise ni cookies, ni outil de suivi, ni statistiques d'usage.</p>
+
+<h2>6. Données de santé et anonymisation</h2>
+<p>Nous recommandons fortement de n'utiliser que des images <strong>anonymisées</strong>, sans nom, date de naissance ou identifiant du patient. L'organisation qui installe l'application reste responsable du respect des lois applicables aux données de santé dans son pays.</p>
+
+<h2>7. Conservation et suppression</h2>
+<p>Les résultats sont conservés dans Jira aussi longtemps que le ticket existe. Désinstaller l'application arrête tout traitement. Les commentaires, étiquettes et propriétés déjà écrits restent dans Jira et peuvent y être supprimés.</p>
+
+<h2>8. Contact</h2>
+<p>Pour toute question : <a href="mailto:menyeg2@gmail.com">menyeg2@gmail.com</a></p>
+</section>
+
+<section id="en" class="lang">
+<h1>Privacy Policy</h1>
+<p class="meta">“Neuro-triage IA” Jira app (Forge app: neuro-trage) · Publisher: MNDESIGN (Menye Georges) · Last updated: December 5, 2026</p>
+
+<h2>1. Purpose</h2>
+<p>Neuro-triage IA is an Atlassian Forge app for Jira, built for the Codegeist 2026 hackathon. It analyzes brain MRI or CT slices attached to a Jira work item and suggests a triage: suspected brain tumor (MRI) or stroke (CT). It is an educational and research tool, <strong>not a medical device</strong>.</p>
+
+<h2>2. Data processed</h2>
+<ul>
+  <li><strong>Images attached to the work item</strong> (PNG or JPEG) that the user chooses to analyze.</li>
+  <li><strong>Work item information</strong> needed to operate: work item key, attachment list, and the Atlassian account ID of the person who starts the analysis.</li>
+</ul>
+
+<h2>3. How data is used</h2>
+<ul>
+  <li>The image is downloaded from Jira by a Forge function hosted by Atlassian, analyzed <strong>in memory</strong>, and discarded when processing ends. The app keeps <strong>no copy</strong> of images.</li>
+  <li>The result (predicted class, probabilities, recommendation) is written <strong>only to your Jira site</strong>: comment, label, priority and work item property. You can edit or delete it at any time in Jira.</li>
+  <li>The app has no servers or databases of its own outside the Atlassian Forge infrastructure.</li>
+</ul>
+
+<h2>4. External services</h2>
+<p>To run, the app downloads its <strong>AI models</strong> from <code>brain-tumor-app-dusky.vercel.app</code> and its <strong>inference engine</strong> (ONNX Runtime) from <code>cdn.jsdelivr.net</code>. These are public files; <strong>no images or work item data are sent</strong> to these services.</p>
+
+<h2>5. Sharing, advertising, tracking</h2>
+<p>No data is sold, shared with third parties or used for advertising. The app uses no cookies, tracking or usage analytics.</p>
+
+<h2>6. Health data and anonymization</h2>
+<p>We strongly recommend using only <strong>de-identified</strong> images, without patient name, date of birth or identifiers. The organization installing the app remains responsible for complying with health-data laws in its jurisdiction.</p>
+
+<h2>7. Retention and deletion</h2>
+<p>Results are kept in Jira for as long as the work item exists. Uninstalling the app stops all processing; comments, labels and properties already written remain in Jira and can be deleted there.</p>
+
+<h2>8. Contact</h2>
+<p>Questions: <a href="mailto:menyeg2@gmail.com">menyeg2@gmail.com</a></p>
+</section>
+</body>
+</html>
